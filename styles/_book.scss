@@ -1,0 +1,67 @@
+@use 'tokens' as *;
+
+.book {
+  width: min(100vw, 620px);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: $paper;
+  color: $ink;
+  overscroll-behavior: contain;
+
+  &::backdrop { background: rgba($night, .6); }
+
+  &-page {
+    padding: calc(16px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom));
+    text-align: center;
+    .chip { float: right; background: $line; color: $ink; }
+  }
+
+  h2 { @include script(3.4rem, .95); clear: both; padding-top: 4px; color: $pink; }
+}
+
+.wish-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  text-align: left;
+
+  label { font-weight: 600; }
+
+  textarea, input {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1.5px solid $sand;
+    border-radius: 18px;
+    background: #fff;
+    color: $ink;
+    font: 400 1.05rem/1.5 $sans;
+    resize: vertical;
+    &::placeholder { color: $soft; }
+  }
+
+  .hint { color: $soft; font-size: .9rem; }
+  .btn { margin-top: 4px; }
+}
+
+.wish-status { min-height: 1.5em; margin: 14px 0; font-weight: 600; }
+
+.wishes { display: grid; gap: 14px; }
+
+.wish {
+  @include tinted;
+  @include stitched(6px, rgba($cream, .95));
+  padding: 22px 24px 18px;
+  border-radius: 18px;
+  background: var(--bg);
+  text-align: center;
+
+  // Encima del borde punteado para que se pueda tocar
+  .link { position: relative; z-index: 1; font-size: .9rem; }
+}
+
+.wish-text { font: 400 1.1rem/1.5 $caps; white-space: pre-line; overflow-wrap: anywhere; }
+.wish-name { @include script(2rem, 1); margin-top: 8px; color: $pink-dark; overflow-wrap: anywhere; }

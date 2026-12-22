@@ -102,3 +102,42 @@ test('panel: solo novios, cerrar subida y paginación', async () => {
   assert.equal((await c.list()).open, false);
   await novios.req('/api/admin/open', { method: 'PUT', data: { open: true } });
 });
+
+test('corazones: uno por persona, se quitan y llegan a los demás', async () => {
+  const eva = await new Client().enter('g-key'), leo = await new Client().enter('g-key'), novios = await new Client().enter('a-key');
+  const p = await eva.upload();
+  const { now } = await eva.list();
+  const like = async (c, method) => (await c.req(`/api/photos/${p.id}/like`, { method })).json();
+  assert.deepEqual(await like(leo, 'PUT'), { likes: 1, liked: true });
+  assert.deepEqual(await like(leo, 'PUT'), { likes: 1, liked: true });
+  assert.deepEqual(await like(eva, 'PUT'), { likes: 2, liked: true });
+  const seen = await eva.list(`?after=${p.id}&since=${now}`);
+  assert.deepEqual(seen.likes, [{ id: p.id, likes: 2 }]);
+  assert.equal((await (await novios.req('/api/admin/top')).json()).photos[0].id, p.id);
+  assert.deepEqual(await like(leo, 'DELETE'), { likes: 1, liked: false });
+  assert.deepEqual(await like(leo, 'DELETE'), { likes: 1, liked: false });
+  const mine = (await eva.list()).photos.find((x) => x.id === p.id), his = (await leo.list()).photos.find((x) => x.id === p.id);
+  assert.deepEqual([mine.liked, his.liked, his.likes], [true, false, 1]);
+  await eva.req(`/api/photos/${p.id}`, { method: 'DELETE' });
+  assert.equal((await leo.req(`/api/photos/${p.id}/like`, { method: 'PUT' })).status, 404);
+  assert.equal((await leo.req('/api/admin/top')).status, 403);
+});
+
+test('libro de deseos: escribir, leer y borrar', async () => {
+  const eva = await new Client().enter('g-key'), leo = await new Client().enter('g-key'), novios = await new Client().enter('a-key');
+  const post = (c, data) => c.req('/api/wishes', { method: 'POST', data });
+  assert.equal((await post(eva, { text: '  \u0000 ' })).status, 400);
+  const w = await (await post(eva, { name: 'Eva', text: ' ¡Que sean\nmuy felices! ' + 'x'.repeat(500) })).json();
+  assert.equal(w.text.length, 400);
+  assert.ok(w.text.startsWith('¡Que sean\nmuy felices!'));
+  const seen = await (await leo.req('/api/wishes')).json();
+  assert.deepEqual([seen.total, seen.wishes[0].id, seen.wishes[0].mine], [1, w.id, false]);
+  assert.equal((await leo.req(`/api/wishes/${w.id}`, { method: 'DELETE' })).status, 403);
+  assert.equal((await novios.req(`/api/wishes/${w.id}`, { method: 'DELETE' })).status, 200);
+  await novios.req('/api/admin/open', { method: 'PUT', data: { open: false } });
+  assert.equal((await post(eva, { text: 'hola' })).status, 403);
+  await novios.req('/api/admin/open', { method: 'PUT', data: { open: true } });
+  for (let i = 0; i < 20; i++) assert.equal((await post(leo, { text: `m${i}` })).status, 200);
+  assert.equal((await post(leo, { text: 'otro' })).status, 429);
+  assert.equal((await new Client().req('/api/wishes')).status, 401);
+});

@@ -1,0 +1,55 @@
+@use 'tokens' as *;
+
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  color: $ink;
+  cursor: pointer;
+
+  @media (prefers-reduced-motion: reduce) { display: none; }
+
+  // Cada capa se abre desde el centro con un agujero que crece (--hole)
+  &-layer {
+    --hole: 0px;
+    position: absolute;
+    inset: 0;
+    -webkit-mask-image: radial-gradient(circle, transparent var(--hole), #000 calc(var(--hole) + 1px));
+    mask-image: radial-gradient(circle, transparent var(--hole), #000 calc(var(--hole) + 1px));
+
+    &.back { background: $coral; }
+    &.front { background: #f7ded3; }
+  }
+
+  &-middle {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  &-flower {
+    width: min(58vw, 38vh, 330px);
+    svg { display: block; overflow: visible; }
+    .petal, .petal-fly, .core { transform-origin: 0 0; }
+  }
+
+  &-text {
+    @include script(clamp(2.3rem, 9vw, 3.4rem), 1);
+    position: absolute;
+    top: calc(50% + min(29vw, 19vh, 165px) + 34px);
+    padding-inline: 20px;
+    text-align: center;
+  }
+
+  &-skip {
+    position: absolute;
+    inset: auto 0 calc(26px + env(safe-area-inset-bottom));
+    text-align: center;
+    font-size: .95rem;
+    @include motion { animation: late .5s 1s backwards; }
+  }
+}
+
+@keyframes late { from { opacity: 0; } }

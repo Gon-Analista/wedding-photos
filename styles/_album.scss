@@ -108,10 +108,11 @@
 
   li {
     @include tinted;
+    position: relative;
     flex: var(--r) 1 calc(var(--r) * var(--row));
   }
 
-  button {
+  button:not(.tile-like) {
     display: block;
     width: 100%;
     aspect-ratio: var(--r);
@@ -141,6 +142,43 @@
   }
 
   @include wide { --row: 210px; gap: 8px; padding-inline: 24px; }
+}
+
+// Corazón sobre la foto: la zona de toque es mayor que el dibujo
+.tile-like {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-weight: 600;
+  font-size: .85rem;
+  line-height: 22px;
+  text-shadow: 0 0 4px rgba($night, .9);
+  cursor: pointer;
+
+  .heart { filter: drop-shadow(0 0 2px rgba($night, .8)); }
+  span { order: -1; }
+}
+
+.heart {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: rgba($night, .25);
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+
+  .on > & { fill: $red; }
 }
 
 // Retos: en rejilla con el álbum vacío; en tira deslizable (.strip) cuando ya hay fotos
@@ -222,27 +260,34 @@
 
 @keyframes spin { to { rotate: 1turn; } }
 
-.playlist {
+// Libro de deseos y lista de canciones
+.extras {
+  display: grid;
+  gap: 12px;
+  max-width: 1040px;
+  margin: 6px auto 14px;
+  padding-inline: 16px;
+
+  @include wide { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); padding-inline: 24px; }
+}
+
+.extra {
   display: flex;
   align-items: center;
   gap: 14px;
+  width: 100%;
   max-width: 640px;
-  margin: 6px 16px 14px;
+  margin-inline: auto;
   padding: 14px 18px 14px 14px;
+  border: 0;
   border-radius: 20px;
-  background: $olive-dark;
-  color: #fff;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
+  transition: scale .25s $ease-out;
+  @include hover { scale: 1.015; }
 
-  @include wide { margin-inline: auto; }
-
-  &-art {
-    --blob: #{$coral};
-    flex: none;
-    width: 62px;
-    .line { stroke: $cream; }
-    @include motion { .drawing { animation: spin 7s linear infinite; } }
-  }
+  &-art { flex: none; width: 62px; }
 
   &-words {
     flex: 1;
@@ -260,6 +305,23 @@
     color: $ink;
     font-weight: 600;
     font-size: .88rem;
+  }
+}
+
+.book-card {
+  background: #f7ded3;
+  color: $ink;
+  .extra-art { --blob: #eba994; }
+}
+
+.playlist {
+  background: $olive-dark;
+  color: #fff;
+
+  .extra-art {
+    --blob: #{$coral};
+    .line { stroke: $cream; }
+    @include motion { .drawing { animation: spin 7s linear infinite; } }
   }
 }
 

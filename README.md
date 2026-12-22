@@ -1,6 +1,6 @@
 # Pásame las Fotos
 
-Álbum compartido para una boda. Los invitados escanean un QR, suben fotos sin registrarse y ven las de todos. Los novios lo descargan completo en ZIP.
+Álbum compartido para una boda. Los invitados escanean un QR, suben fotos sin registrarse y ven las de todos. También dan corazones, cumplen retos y escriben en un libro de deseos. Los novios lo descargan completo en ZIP.
 
 Funciona en Cloudflare: Workers (web), R2 (fotos) y D1 (lista de fotos). Los límites gratuitos alcanzan para una boda normal.
 
@@ -90,15 +90,23 @@ Sin este paso todo funciona, pero cada miniatura gasta una de las 100.000 petici
 
 4. Sube y abre una foto para comprobarlo. Si falla, borra el secreto `R2_ACCESS_KEY_ID` y volverá al modo anterior.
 
+## Pantalla en vivo
+
+Es una página para el proyector o la tele del salón: va pasando las fotos, muestra primero las recién llegadas, intercala mensajes del libro de deseos y deja el QR siempre a la vista. Se abre desde el panel de los novios. En una computadora ajena usa el botón **Copiar enlace** de esa sección, que no da acceso al panel.
+
+Lo que borran los novios desaparece de la pantalla en unos 15 segundos. Los mensajes borrados dejan de salir en un minuto.
+
 ## Antes y después de la boda
 
 - Una semana antes, pruébalo con iPhone y Android, usando los datos móviles del salón.
+- Prueba la pantalla en el proyector del salón y con su internet.
 - Imprime una hoja y escanéala antes de imprimir el resto.
 - Después, descarga los ZIP desde una computadora, guarda dos copias y cierra la subida.
 
 ## Detalles
 
 - Las fotos se convierten a JPEG en el teléfono, con un máximo de 4096 px por lado. Así se resuelven las HEIC de iPhone y se elimina la ubicación GPS.
+- Cada dispositivo puede dar un corazón por foto y dejar hasta 20 mensajes.
 - Solo admite fotos, no videos.
 - Cada invitado puede borrar las suyas desde el mismo teléfono. Los novios pueden borrar cualquiera.
 - Deja de aceptar fotos al llegar a 9,5 GB (`MAX_TOTAL_GB`).

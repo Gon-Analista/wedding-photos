@@ -1,0 +1,124 @@
+@use 'tokens' as *;
+
+// Pantalla para proyector o tele: foto grande a la izquierda, QR siempre a la derecha
+.screen {
+  --side: clamp(220px, 23vw, 480px);
+  --gap: clamp(16px, 2.2vw, 48px);
+  @include lines;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr var(--side);
+  gap: var(--gap);
+  padding: var(--gap);
+  overflow: hidden;
+
+  > .flowers { position: absolute; left: -2vw; bottom: -4vh; width: 17vw; rotate: -8deg; }
+}
+
+.stage { position: relative; container-type: size; }
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+
+  @include motion {
+    animation: slide-in 1s $ease-out backwards;
+    &.out { animation: slide-out .9s ease-in forwards; }
+  }
+}
+
+@keyframes slide-in { from { opacity: 0; translate: 0 5%; scale: .94; } }
+@keyframes slide-out { to { opacity: 0; scale: 1.03; } }
+
+.slide-photo {
+  // Alto para el pie y el marco; la foto ocupa el resto sin recortarse
+  --foot: 11cqh;
+  --pad: 1.6cqh;
+  --w: min(100cqw - 5cqw, (100cqh - var(--foot) - 5cqh) * var(--r));
+
+  img {
+    display: block;
+    width: calc(var(--w));
+    aspect-ratio: var(--r);
+    border: var(--pad) solid #fff;
+    box-sizing: content-box;
+    box-shadow: 0 1cqh 4cqh rgba($night, .28);
+    rotate: var(--tilt);
+  }
+
+  figcaption {
+    @include script(8cqh, 1);
+    height: var(--foot);
+    padding-top: 2.6cqh;
+    color: $pink-dark;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 95cqw;
+    justify-self: center;
+  }
+}
+
+.slide-paper {
+  @include stitched(1.4cqh, $coral);
+  display: grid;
+  justify-items: center;
+  max-width: 84cqw;
+  padding: 5cqh 6cqw;
+  border-radius: 4cqh;
+  background: $cream;
+  box-shadow: 0 1cqh 4cqh rgba($night, .2);
+  text-align: center;
+
+  .drawing { --blob: #eba994; width: 17cqh; }
+  .wish-text { font-size: calc(5.6cqmin * var(--size, 1)); line-height: 1.4; text-wrap: balance; }
+  .wish-name { font-size: 9cqmin; margin-top: 2cqh; }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4vh;
+  min-width: 0;
+  text-align: center;
+
+  h1 { margin: 0; font: inherit; }
+  .plaque { width: min(calc(var(--side) * .86), 34vh); }
+
+  &-qr {
+    width: min(100%, 44vh);
+    padding: 1vh;
+    border-radius: 2vh;
+    background: #fff;
+    box-shadow: 0 .4vh 2vh rgba($night, .2);
+    svg { display: block; width: 100%; }
+  }
+
+  &-how { font-size: clamp(1rem, 1.7vw, 2.4rem); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+  &-count { color: $soft; font-size: clamp(.9rem, 1.2vw, 1.7rem); }
+}
+
+.screen-full {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  translate: -50% 0;
+  transition: opacity .3s;
+}
+.idle { cursor: none; .screen-full:not(:focus-visible) { opacity: 0; pointer-events: none; } }
+
+// Tele en vertical o teléfono
+@media (max-aspect-ratio: 1/1) {
+  .screen { grid-template: 1fr auto / 100%; }
+  .side { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: 5vw; row-gap: 6px; }
+  .side h1 { grid-row: span 2; align-self: center; .plaque { width: 34vw; } }
+  .side-qr { grid-row: span 1; width: 30vw; justify-self: center; }
+  .side-count { display: none; }
+}

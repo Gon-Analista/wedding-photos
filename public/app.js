@@ -1,7 +1,9 @@
 import { api, enter, retrying, getPhoto, ApiError } from './api.js';
 import { plaque, envelope } from './decor.js';
-import { drawings, flowers } from './drawings.js';
-import { intro, reveal, celebrate, zoomIn } from './motion.js';
+import { drawings, flowers, heartIcon } from './drawings.js';
+import { startLoader } from './loader.js';
+import { wishCard } from './wishes.js';
+import { intro, reveal, celebrate, zoomIn, beat } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_SIDE = 4096, THUMB_SIDE = 480, POLL = 30000;
@@ -12,9 +14,16 @@ const photos = new Map(); // id → { ...foto, li }
 let pending = [];         // fotos nuevas que esperan a que el invitado vuelva arriba
 
 /* ---------- Entrada ---------- */
+const loader = startLoader($('loader'));
+let firstPage = null; // se pide durante la animación de entrada
+
 async function start() {
   try {
     const me = await enter();
+    firstPage = api('/api/photos');
+    // Deja listas las miniaturas que se asoman del sobre
+    firstPage.then((r) => r.photos.slice(0, 6).forEach((p) => { new Image().src = p.thumb; }), () => {});
+    await loader.ready;
     admin = me.admin;
     $('couple').append(plaque(me.couple));
     $('couple').firstChild.insertAdjacentHTML('beforeend', flowers);
@@ -32,9 +41,11 @@ async function start() {
     $('gate').hidden = true;
     $('album').hidden = false;
     peek();
+    loader.open();
     intro();
     loadMore();
   } catch (e) {
+    loader.cancel();
     const denied = e.status === 401;
     $('gate-text').textContent = denied
       ? 'Para entrar, escanea el código QR que está en tu mesa.'
@@ -59,8 +70,13 @@ function addPhoto(p, first) {
   img.onload = () => btn.classList.add('ready');
   img.src = p.thumb;
   btn.append(img); btn.onclick = () => openViewer(p.id);
-  li.append(btn);
-  photos.set(p.id, { ...p, li });
+  const heart = document.createElement('button');
+  heart.className = 'tile-like';
+  heart.innerHTML = `${heartIcon}<span></span>`;
+  heart.onclick = () => toggleLike(p.id);
+  li.append(btn, heart);
+  photos.set(p.id, { ...p, li, heart });
+  paintLike(p.id);
   first ? $('grid').prepend(li) : $('grid').append(li);
   reveal(li);
 }
@@ -72,6 +88,35 @@ function dropPhoto(id) {
   if (current === id) $('viewer').close();
   p.li.remove(); photos.delete(id);
 }
+
+/* ---------- Corazones ---------- */
+function paintLike(id) {
+  const p = photos.get(id);
+  for (const b of current === id ? [p.heart, $('like')] : [p.heart]) {
+    b.classList.toggle('on', p.liked);
+    b.setAttribute('aria-pressed', p.liked);
+    b.setAttribute('aria-label', `Me encanta, ${plural(p.likes, 'corazón', 'corazones')}`);
+    b.querySelector('span').textContent = p.likes || '';
+  }
+}
+
+async function toggleLike(id) {
+  const p = photos.get(id);
+  if (!p || p.liking) return;
+  const before = { likes: p.likes, liked: p.liked };
+  p.liking = true;
+  // Se pinta al instante; si falla la conexión, vuelve atrás.
+  Object.assign(p, { liked: !p.liked, likes: Math.max(0, p.likes + (p.liked ? -1 : 1)) });
+  paintLike(id);
+  if (p.liked) beat(current === id ? $('like') : p.heart);
+  try {
+    Object.assign(p, await retrying(() => api(`/api/photos/${id}/like`, { method: p.liked ? 'PUT' : 'DELETE' }), 3));
+  } catch { Object.assign(p, before); }
+  p.liking = false;
+  if (photos.has(id)) paintLike(id);
+}
+$('like').innerHTML = `${heartIcon}<span></span>`;
+$('like').onclick = () => toggleLike(current);
 
 let env;
 const pick = () => $('files').click();
@@ -166,6 +211,8 @@ function apply(r) {
   $('intro').hidden = !r.open;
   $('envelope').disabled = !r.open;
   $('missions').hidden = !r.open;
+  $('wish-form').hidden = !r.open;
+  document.querySelector('.book-card .extra-go').textContent = r.open ? 'Escribir' : 'Leer';
   env.label.textContent = r.open ? 'Toca para subir tus fotos' : 'Gracias por compartir';
 }
 
@@ -174,7 +221,11 @@ async function loadMore() {
   loading = true; $('load-error').hidden = true;
   try {
     const firstLoad = oldest === null;
-    const r = await retrying(() => api('/api/photos' + (firstLoad ? '' : `?before=${oldest}`)), 3);
+    const r = await retrying(() => {
+      const early = firstLoad && firstPage;
+      firstPage = null;
+      return early || api('/api/photos' + (firstLoad ? '' : `?before=${oldest}`));
+    }, 3);
     if (firstLoad) { apply(r); newest = r.photos[0]?.id ?? 0; oldest = 0; }
     r.photos.forEach((p) => addPhoto(p));
     if (r.photos.length) oldest = r.photos.at(-1).id;
@@ -204,6 +255,12 @@ async function poll() {
       r = await api(`/api/photos?after=${newest}&since=${since}`);
       apply(r);
       r.deleted.forEach(dropPhoto);
+      for (const { id, likes } of r.likes) {
+        const p = photos.get(id) || pending.find((x) => x.id === id);
+        if (!p || p.liking) continue;
+        p.likes = likes;
+        if (photos.has(id)) paintLike(id);
+      }
       pending.push(...r.photos.filter((p) => !photos.has(p.id)));
       newest = r.photos.at(-1)?.id ?? newest;
     } while (r.more);
@@ -217,8 +274,13 @@ document.addEventListener('visibilitychange', poll);
 
 /* ---------- Subida ---------- */
 const store = { get: () => { try { return localStorage.getItem('name') || ''; } catch { return ''; } }, set: (v) => { try { localStorage.setItem('name', v); } catch {} } };
-$('name').value = store.get();
-$('name').onchange = () => store.set($('name').value.trim());
+for (const id of ['name', 'wish-name']) {
+  $(id).value = store.get();
+  $(id).onchange = () => {
+    store.set($(id).value.trim());
+    $('name').value = $('wish-name').value = store.get() || $(id).value.trim();
+  };
+}
 
 async function decode(file) {
   try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch {}
@@ -341,6 +403,7 @@ async function show(id) {
   $('caption').textContent = p.name ? `${p.name}, ${time}` : time;
   $('delete').hidden = !(admin || p.mine);
   $('delete').textContent = 'Borrar'; $('delete').dataset.sure = '';
+  paintLike(id);
   $('save').disabled = true; $('save').textContent = 'Cargando';
   const ids = order(), i = ids.indexOf(id);
   $('prev').hidden = i === 0;
@@ -398,6 +461,50 @@ $('delete').onclick = async () => {
     b.textContent = 'No se pudo borrar'; b.dataset.sure = '';
   }
   b.disabled = false;
+};
+
+/* ---------- Libro de deseos ---------- */
+$('book-art').innerHTML = drawings.libro;
+reveal($('open-book'));
+const removeWish = (w) => api(`/api/wishes/${w.id}`, { method: 'DELETE' });
+const wishRow = (w) => wishCard(w, (admin || w.mine) && removeWish);
+let wishTail = null;
+
+async function loadWishes(fromStart) {
+  if (fromStart) $('wish-status').textContent = 'Cargando mensajes…';
+  $('wish-more').disabled = true;
+  try {
+    const r = await retrying(() => api('/api/wishes' + (fromStart ? '' : `?before=${wishTail}`)), 3);
+    const rows = r.wishes.map(wishRow);
+    fromStart ? $('wishes').replaceChildren(...rows) : $('wishes').append(...rows);
+    wishTail = r.wishes.at(-1)?.id ?? wishTail;
+    $('wish-more').hidden = !r.more;
+    if (fromStart) $('wish-status').textContent = r.total ? '' : 'Todavía no hay mensajes. Escribe el primero.';
+  } catch { $('wish-status').textContent = 'No se pudieron cargar los mensajes. Revisa tu conexión.'; }
+  $('wish-more').disabled = false;
+}
+$('open-book').onclick = () => { $('book').showModal(); $('book').scrollTop = 0; loadWishes(true); };
+$('book-close').onclick = () => $('book').close();
+$('wish-more').onclick = () => loadWishes(false);
+
+$('wish-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('wish-text').value.trim();
+  if (!text) { $('wish-status').textContent = 'Escribe tu mensaje primero.'; return; }
+  $('wish-send').disabled = true;
+  $('wish-status').textContent = 'Enviando…';
+  try {
+    // Sin reintento automático: si solo se perdió la respuesta, el mensaje saldría repetido.
+    const w = await api('/api/wishes', { method: 'POST', data: { text, name: $('wish-name').value } });
+    const row = wishRow(w);
+    $('wishes').prepend(row);
+    beat(row);
+    $('wish-text').value = '';
+    $('wish-status').textContent = '¡Gracias! Tu mensaje ya está en el libro.';
+  } catch (err) {
+    $('wish-status').textContent = err instanceof ApiError ? `${err.message.replace(/\.$/, '')}.` : 'Falló la conexión. Tu mensaje sigue aquí: vuelve a enviarlo.';
+  }
+  $('wish-send').disabled = false;
 };
 
 start();

@@ -29,7 +29,27 @@
       <p id="dl-error" class="error" role="alert" hidden></p>
     </section>
     <section>
-      <h2>Subida de fotos</h2>
+      <h2>Pantalla en vivo</h2>
+      <p class="muted">Para el proyector o la tele del salón. Muestra las fotos a medida que llegan, los mensajes del libro y el código QR. Lo que borres desaparece de la pantalla en unos segundos.</p>
+      <div class="actions">
+        <a class="btn" href="/pantalla" target="_blank">Abrir pantalla</a>
+        <button id="copy-screen" class="btn quiet">Copiar enlace</button>
+      </div>
+      <p class="muted">Si la computadora del salón es otra, abre ahí el enlace copiado. No da acceso a este panel.</p>
+    </section>
+    <section>
+      <h2>Las favoritas</h2>
+      <p id="top-text" class="muted">Las fotos con más corazones aparecerán aquí.</p>
+      <ol id="top" class="top" hidden></ol>
+    </section>
+    <section>
+      <h2>Libro de deseos</h2>
+      <p id="wishes-text" class="muted" role="status"></p>
+      <button id="wishes-save" class="btn" hidden>Descargar mensajes</button>
+      <ul id="wishes" class="wishes"></ul>
+    </section>
+    <section>
+      <h2>Subida de fotos y mensajes</h2>
       <p id="open-text" role="status"></p>
       <button id="toggle" class="btn quiet"></button>
     </section>

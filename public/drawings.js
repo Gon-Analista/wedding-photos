@@ -3,6 +3,9 @@ const wrap = (tint, line) => `<svg class="drawing" viewBox="0 0 100 100" aria-hi
 
 const glass = `<path d="M20 28h27c0 15-4 25-13.500 25S20 43 20 28zM33.500 53v25M24 79h19"/>`;
 const heart = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 9C-14-1-9-12-3-10q3 1 3 4 0-3 3-4C9-12 14-1 0 9z"/>`;
+// Corazón de los "me gusta"
+export const heartIcon = '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500C3.500 14.500 2.500 9.500 4 6.800 5.800 3.600 10 3.800 12 7.400c2-3.600 6.200-3.800 8-.6 1.500 2.700.5 7.700-8 13.700z"/></svg>';
+
 const rose = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x - r * 0.5} ${y}a${r * 0.5} ${r * 0.5} 0 1 1 ${r * 0.6} ${r * 0.5}M${x} ${y + r * 0.1}a${r * 0.2} ${r * 0.2} 0 1 1 ${r * 0.2}-${r * 0.2}"/>`;
 
 export const drawings = {
@@ -30,6 +33,9 @@ export const drawings = {
   gala: wrap(
     `<path d="M22 40l26 13-26 17zM82 40L56 53l26 17z"/>`,
     `<path d="M16 34q-3 15 0 32 15-4 26-12v-8q-11-8-26-12zM84 34q3 15 0 32-15-4-26-12v-8q11-8 26-12zM43 42h14q3 8 0 16H43q-3-8 0-16zM24 45l10 4M24 56l10-4M76 45l-10 4M76 56l-10-4M50 72v.500M50 84v.500M50 14v8M38 18l3 6M62 18l-3 6"/>`),
+  libro: wrap(
+    `<path d="M18 36q18-9 36 3v42q-18-10-36-3zM54 39q17-12 34-3v42q-17-7-34 3z"/>`,
+    `<path d="M14 32q19-9 36 3v42q-17-10-36-3zM50 35q17-12 36-3v42q-19-7-36 3zM22 44q10-3 20 1M22 54q10-3 20 1M22 64q10-3 20 1M50 14v8M38 17l3 7M62 17l-3 7"/>${heart(68, 53, 1.1)}`),
   disco: wrap(
     `<circle cx="54" cy="54" r="38"/>`,
     `<circle cx="50" cy="50" r="38"/><circle cx="50" cy="50" r="28"/><circle cx="50" cy="50" r="13"/><circle cx="50" cy="50" r="3"/><path d="M50 17a33 33 0 0 1 28 16M50 83a33 33 0 0 1-28-16"/>`),
@@ -47,3 +53,10 @@ const leaf = (x, y, s, turn, fill) =>
 export const flowers = `<svg class="flowers" viewBox="0 0 200 170" aria-hidden="true">
   ${leaf(70, 80, 1, -72, '#73785b')}${leaf(80, 66, 0.9, -22, '#8b9072')}${leaf(120, 70, 1, 38, '#646931')}${leaf(132, 96, 1, 88, '#8b9072')}${leaf(84, 112, 0.8, -140, '#646931')}${leaf(116, 116, 0.8, 150, '#73785b')}
   ${gerbera(76, 88, 0.95, 0)}${gerbera(126, 76, 0.8, 20)}${gerbera(112, 122, 0.7, 40)}</svg>`;
+
+// Gerbera grande de la entrada: 38 pétalos que se animan por separado (florecer con .petal, volar con .petal-fly)
+const petals = (n, len, w, fill, off) => Array.from({ length: n }, (_, i) =>
+  `<g transform="rotate(${off + (i * 360) / n})"><g class="petal-fly"><g class="petal"><path d="M0 0C${-w * 1.2} ${-len * 0.35} ${-w} ${-len} 0 ${-len} ${w} ${-len} ${w * 1.2} ${-len * 0.35} 0 0z" fill="${fill}"/></g></g></g>`).join('');
+export const bigGerbera = `<svg viewBox="-100 -100 200 200" aria-hidden="true">
+  ${petals(14, 94, 16, '#8f2233', 0)}${petals(14, 78, 13, '#b3334a', 13)}${petals(10, 50, 10, '#cf5a6b', 5)}
+  <g class="core"><circle r="17" fill="#5a2a22"/><circle r="17" fill="none" stroke="#e2c078" stroke-width="3" stroke-dasharray="1.500 3" stroke-linecap="round"/><path transform="translate(0 .5) scale(.85)" d="M0 9C-14-1-9-12-3-10q3 1 3 4 0-3 3-4C9-12 14-1 0 9z" fill="#f7ded3"/></g></svg>`;

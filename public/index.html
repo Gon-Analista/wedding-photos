@@ -11,6 +11,15 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
+<div id="loader" class="loader">
+  <div class="loader-layer back"></div>
+  <div class="loader-layer front"></div>
+  <div class="loader-middle">
+    <div class="loader-flower"></div>
+    <p class="loader-text" role="status"></p>
+  </div>
+  <p class="loader-skip">Toca para entrar</p>
+</div>
 <main id="gate" class="gate" hidden>
   <h1>Pásame las Fotos</h1>
   <p id="gate-text"></p>
@@ -33,11 +42,18 @@
       <p id="missions-text"></p>
       <ul id="missions-list"></ul>
     </section>
-    <a id="playlist" class="playlist" target="_blank" rel="noopener noreferrer" hidden>
-      <span id="playlist-art" class="playlist-art"></span>
-      <span class="playlist-words"><strong>Y a bailar también…</strong> Agrega tus canciones a la lista de Spotify.</span>
-      <span class="playlist-go">Abrir</span>
-    </a>
+    <div class="extras">
+      <button id="open-book" class="extra book-card">
+        <span id="book-art" class="extra-art"></span>
+        <span class="extra-words"><strong>Libro de deseos</strong> Déjales un mensaje a los novios.</span>
+        <span class="extra-go">Escribir</span>
+      </button>
+      <a id="playlist" class="extra playlist" target="_blank" rel="noopener noreferrer" hidden>
+        <span id="playlist-art" class="extra-art"></span>
+        <span class="extra-words"><strong>Y a bailar también…</strong> Agrega tus canciones a la lista de Spotify.</span>
+        <span class="extra-go">Abrir</span>
+      </a>
+    </div>
     <div class="bar" id="photos">
       <p id="count" role="status"></p>
       <label class="name">Tu nombre
@@ -76,9 +92,27 @@
   <div class="viewer-top"><p id="caption"></p><button id="close" class="chip">Cerrar</button></div>
   <div class="viewer-bottom">
     <button id="save" class="chip solid">Descargar</button>
+    <button id="like" class="chip like"></button>
     <button id="delete" class="chip">Borrar</button>
   </div>
 </dialog>
-<noscript>Activa JavaScript para ver y subir fotos.</noscript>
+<dialog id="book" class="book" aria-labelledby="book-title">
+  <div class="book-page">
+    <button id="book-close" class="chip">Cerrar</button>
+    <h2 id="book-title">Libro de deseos</h2>
+    <form id="wish-form" class="wish-form">
+      <label for="wish-text">Tu mensaje para los novios</label>
+      <textarea id="wish-text" maxlength="400" rows="4" required placeholder="Que nunca les falte…"></textarea>
+      <label for="wish-name">Tu nombre</label>
+      <input id="wish-name" maxlength="40" autocomplete="given-name" placeholder="Opcional">
+      <p class="hint">Lo verán todos los invitados y puede salir en la pantalla de la fiesta.</p>
+      <button id="wish-send" class="btn">Enviar</button>
+    </form>
+    <p id="wish-status" class="wish-status" role="status"></p>
+    <ul id="wishes" class="wishes"></ul>
+    <button id="wish-more" class="link" hidden>Ver más mensajes</button>
+  </div>
+</dialog>
+<noscript><style>.loader { display: none }</style>Activa JavaScript para ver y subir fotos.</noscript>
 </body>
 </html>

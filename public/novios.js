@@ -1,6 +1,7 @@
 import { api, enter, retrying, getPhoto } from './api.js';
 import { plaque, envelope } from './decor.js';
-import { flowers } from './drawings.js';
+import { flowers, heartIcon } from './drawings.js';
+import { wishCard } from './wishes.js';
 import { prettyQR } from './qr.js';
 import { downloadZip } from './vendor/client-zip.js';
 
@@ -27,13 +28,13 @@ async function start() {
   $('stats').textContent = `${count(info.photos)}, ${size(info.bytes)} de ${size(info.maxBytes)}`;
   $('prepare').disabled = !info.photos;
   $('dl-text').textContent = info.photos
-    ? 'Hazlo desde una computadora. Si hay muchas fotos, se reparten en varios archivos ZIP.'
+    ? 'Hazlo desde una computadora. Incluye el libro de deseos. Si hay muchas fotos, se reparten en varios archivos ZIP.'
     : 'Cuando haya fotos podrás descargarlas aquí en ZIP.';
-  renderOpen(); renderSheet();
+  renderOpen(); renderSheet(); loadTop(); loadWishes();
 }
 
 function renderOpen() {
-  $('open-text').textContent = info.open ? 'Los invitados pueden subir fotos.' : 'Cerrada. Los invitados solo pueden ver el álbum.';
+  $('open-text').textContent = info.open ? 'Los invitados pueden subir fotos y dejar mensajes.' : 'Cerrada. Los invitados solo pueden ver el álbum y leer los mensajes.';
   $('toggle').textContent = info.open ? 'Cerrar la subida' : 'Abrir la subida';
 }
 $('toggle').onclick = async () => {
@@ -65,9 +66,86 @@ function renderSheet() {
 }
 document.querySelectorAll('[name=layout]').forEach((r) => { r.onchange = renderSheet; });
 $('print').onclick = () => print();
-$('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText(info.guestUrl); $('copy').textContent = 'Enlace copiado'; }
-  catch { prompt('Copia este enlace:', info.guestUrl); }
+async function copyLink(btn, link) {
+  try { await navigator.clipboard.writeText(link); btn.textContent = 'Enlace copiado'; }
+  catch { prompt('Copia este enlace:', link); }
+}
+$('copy').onclick = () => copyLink($('copy'), info.guestUrl);
+// Entra con la clave de invitados: esa computadora no puede borrar ni abrir el panel.
+$('copy-screen').onclick = () => copyLink($('copy-screen'), info.guestUrl.replace('/#', '/pantalla#'));
+
+/* ---------- Favoritas ---------- */
+async function loadTop() {
+  let list;
+  try { list = (await retrying(() => api('/api/admin/top'), 3)).photos; } catch {
+    $('top-text').textContent = 'No se pudieron cargar. Recarga la página para reintentar.';
+    return;
+  }
+  if (!list.length) return;
+  $('top-text').textContent = 'Las fotos con más corazones de los invitados.';
+  $('top').hidden = false;
+  $('top').replaceChildren(...list.slice(0, 12).map((p) => {
+    const li = document.createElement('li');
+    const img = Object.assign(document.createElement('img'), { src: p.thumb, loading: 'lazy', alt: p.name ? `Foto de ${p.name}` : 'Foto' });
+    const n = document.createElement('p');
+    n.className = 'on';
+    n.innerHTML = heartIcon;
+    n.append(` ${p.likes.toLocaleString('es')}`);
+    li.append(img, n);
+    return li;
+  }));
+}
+
+/* ---------- Libro de deseos ---------- */
+let wishes = [];
+async function allWishes() {
+  const all = [];
+  let r;
+  do {
+    r = await retrying(() => api('/api/wishes' + (all.length ? `?before=${all.at(-1).id}` : '')), 3);
+    all.push(...r.wishes);
+  } while (r.more);
+  return all;
+}
+
+function wishesText() {
+  const n = wishes.length;
+  $('wishes-text').textContent = n ? `${n.toLocaleString('es')} ${n === 1 ? 'mensaje' : 'mensajes'}.` : 'Los mensajes de los invitados aparecerán aquí.';
+  $('wishes-save').hidden = !n;
+}
+
+async function loadWishes() {
+  try { wishes = await allWishes(); } catch {
+    $('wishes-text').textContent = 'No se pudieron cargar los mensajes. Recarga la página para reintentar.';
+    return;
+  }
+  wishesText();
+  $('wishes').replaceChildren(...wishes.map((w) => wishCard(w, async () => {
+    await api(`/api/wishes/${w.id}`, { method: 'DELETE' });
+    wishes = wishes.filter((x) => x !== w);
+    wishesText();
+  })));
+}
+
+// Texto simple, del primero al último. La marca inicial hace que Windows respete los acentos.
+const wishesFile = (list) => new Blob(['\ufeff', `Libro de deseos de ${info.couple}\r\n\r\n`, ...[...list].reverse().map((w) => {
+  const when = new Date(w.at).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' });
+  return `${w.text.replace(/\n/g, '\r\n')}\r\n— ${w.name || 'Sin nombre'}, ${when}\r\n\r\n\r\n`;
+})], { type: 'text/plain;charset=utf-8' });
+
+function saveFile(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+$('wishes-save').onclick = async () => {
+  $('wishes-save').disabled = true;
+  try { saveFile(wishesFile(await allWishes()), 'libro-de-deseos.txt'); }
+  catch { $('wishes-text').textContent = 'No se pudieron descargar los mensajes. Inténtalo de nuevo.'; }
+  $('wishes-save').disabled = false;
 };
 
 /* ---------- Descarga ---------- */
@@ -113,6 +191,10 @@ function partRow(list, i, n) {
     let gone = 0;
     async function* files() {
       let k = 0;
+      if (i === 0) {
+        const book = await allWishes();
+        if (book.length) yield { name: 'Libro de deseos.txt', input: wishesFile(book), lastModified: new Date() };
+      }
       for (const p of list) {
         label.textContent = `Descargando ${++k} de ${list.length}`;
         let input;
@@ -125,11 +207,7 @@ function partRow(list, i, n) {
     }
     try {
       const zip = await downloadZip(files()).blob();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(zip);
-      a.download = n > 1 ? `fotos-boda-${i + 1}-de-${n}.zip` : 'fotos-boda.zip';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      saveFile(zip, n > 1 ? `fotos-boda-${i + 1}-de-${n}.zip` : 'fotos-boda.zip');
       label.textContent = `${base}. Descargado${gone ? `, ${count(gone)} ya no existían` : ''}`;
     } catch (e) { label.textContent = base; fail(e); }
     all.forEach((b) => { b.disabled = false; });

@@ -7,7 +7,7 @@
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
     "test": "node --test test/*.test.mjs",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
-    "deploy:inline": "node scripts/inline.mjs && wrangler deploy -c dist/wrangler.json"
+    "deploy:inline": "node scripts/inline.mjs && wrangler d1 migrations apply DB --remote -c dist/wrangler.json && wrangler deploy -c dist/wrangler.json"
   },
   "devDependencies": {
     "sass": "^2.3.0",

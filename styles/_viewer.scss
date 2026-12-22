@@ -36,6 +36,7 @@
 
   &-bottom {
     bottom: 0;
+    flex-wrap: wrap;
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
     background: linear-gradient(transparent, rgba($night, .8));
   }
@@ -53,6 +54,13 @@
 
   &.solid { background: $cream; color: $ink; }
   &:disabled { opacity: .5; }
+}
+
+.like {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  span:empty { display: none; }
 }
 
 .nav {

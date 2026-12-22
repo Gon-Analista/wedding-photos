@@ -101,3 +101,9 @@ export function zoomIn(img, tile) {
     ease: 'out(4)',
   });
 }
+
+// Latido corto al dar un corazón o publicar un mensaje
+export function beat(el) {
+  if (calm) return;
+  animate(el, { scale: [1, 1.12, 1], duration: 420, ease: 'inOut(2)' });
+}
