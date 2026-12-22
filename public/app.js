@@ -1,5 +1,7 @@
 import { api, enter, retrying, getPhoto, ApiError } from './api.js';
-import { plaque, dateRow, envelope } from './decor.js';
+import { plaque, envelope } from './decor.js';
+import { drawings, flowers } from './drawings.js';
+import { intro, reveal, celebrate, zoomIn } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_SIDE = 4096, THUMB_SIDE = 480, POLL = 30000;
@@ -15,13 +17,15 @@ async function start() {
     const me = await enter();
     admin = me.admin;
     $('couple').append(plaque(me.couple));
-    $('date').append(dateRow(me.date));
+    $('couple').firstChild.insertAdjacentHTML('beforeend', flowers);
     env = envelope('', me.couple);
     $('envelope').append(env.root);
     document.title = `Fotos de ${me.couple}`;
     $('admin-link').hidden = !admin;
     $('gate').hidden = true;
     $('album').hidden = false;
+    peek();
+    intro();
     loadMore();
   } catch (e) {
     const denied = e.status === 401;
@@ -45,11 +49,13 @@ function addPhoto(p, first) {
   const img = document.createElement('img');
   img.loading = 'lazy'; img.decoding = 'async';
   img.alt = p.name ? `Foto de ${p.name}` : 'Foto';
+  img.onload = () => btn.classList.add('ready');
   img.src = p.thumb;
   btn.append(img); btn.onclick = () => openViewer(p.id);
   li.append(btn);
   photos.set(p.id, { ...p, li });
   first ? $('grid').prepend(li) : $('grid').append(li);
+  reveal(li);
 }
 
 function dropPhoto(id) {
@@ -61,24 +67,40 @@ function dropPhoto(id) {
 }
 
 let env;
-$('envelope').onclick = () => $('files').click();
-let peeking = null;
+const pick = () => $('files').click();
+$('envelope').onclick = pick;
 
-// Las tres fotos más recientes se asoman del sobre.
+$('ideas').append(...[
+  ['brindis', 'El brindis'], ['pista', 'La pista de baile'], ['selfie', 'Tu mesa'],
+  ['torta', 'La torta'], ['ramo', 'El ramo'], ['anillos', 'Los anillos'],
+].map(([key, text]) => {
+  const li = document.createElement('li');
+  const btn = document.createElement('button');
+  btn.innerHTML = drawings[key];
+  btn.append(Object.assign(document.createElement('span'), { textContent: text }));
+  btn.onclick = pick;
+  li.append(btn);
+  return li;
+}));
+[...$('ideas').children].forEach(reveal);
+
+// Las tres fotos más recientes se asoman del sobre; si faltan, las reemplaza un dibujo.
+let peeking = null;
 function peek() {
   const top = order().slice(0, 3);
-  if (top.join() === peeking) return;
-  peeking = top.join();
-  env.slot.replaceChildren(...[0, 1, 2].map((i) => {
+  if (peeking && top.join() === peeking.join()) return;
+  env.slot.replaceChildren(...['selfie', 'brindis', 'ramo'].map((key, i) => {
     const card = document.createElement('span');
     card.className = 'peek';
+    if (peeking && top[i] && !peeking.includes(top[i])) card.classList.add('rise');
     if (top[i]) {
       const img = document.createElement('img');
       img.src = photos.get(top[i]).thumb; img.alt = '';
       card.append(img);
-    }
+    } else card.innerHTML = drawings[key];
     return card;
   }));
+  peeking = top;
 }
 
 function refresh() {
@@ -96,6 +118,7 @@ function apply(r) {
   $('upload').hidden = !r.open; $('closed').hidden = r.open;
   $('intro').hidden = !r.open;
   $('envelope').disabled = !r.open;
+  $('ideas').hidden = !r.open;
   env.label.textContent = r.open ? 'Toca para subir tus fotos' : 'Gracias por compartir';
 }
 
@@ -217,6 +240,7 @@ function showProgress() {
   else if (failed.length) $('progress-text').textContent = `${plural(failed.length, 'foto no se subió', 'fotos no se subieron')}. ${lastError}.`;
   else {
     $('progress-text').textContent = done === 1 ? 'Tu foto ya está en el álbum.' : `Tus ${done} fotos ya están en el álbum.`;
+    celebrate($('upload'));
     hideTimer = setTimeout(() => { $('progress').hidden = true; }, 5000);
   }
 }
@@ -285,7 +309,7 @@ async function show(id) {
   }
 }
 
-function openViewer(id) { $('viewer').showModal(); show(id); }
+function openViewer(id) { $('viewer').showModal(); show(id); zoomIn($('full'), photos.get(id).li); }
 function step(d) {
   const ids = order(), id = ids[ids.indexOf(current) + d];
   if (id) show(id);

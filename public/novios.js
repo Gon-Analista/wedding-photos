@@ -1,7 +1,8 @@
 import { api, enter, retrying, getPhoto } from './api.js';
-import { plaque, dateRow, envelope } from './decor.js';
+import { plaque, envelope } from './decor.js';
+import { flowers } from './drawings.js';
+import { prettyQR } from './qr.js';
 import { downloadZip } from './vendor/client-zip.js';
-import { renderSVG } from './vendor/uqr.js';
 
 const $ = (id) => document.getElementById(id);
 const PART = 400e6; // un ZIP por cada 400 MB, para no agotar la memoria del navegador
@@ -52,12 +53,13 @@ function renderSheet() {
   $('sheet').replaceChildren(...Array.from({ length: n }, () => {
     const card = document.createElement('div'); card.className = 'card';
     const qr = document.createElement('div'); qr.className = 'qr';
-    qr.innerHTML = renderSVG(info.guestUrl, { ecc: 'M', border: 3 });
+    qr.innerHTML = prettyQR(info.guestUrl);
     const env = envelope('Pásanos tus fotos', info.couple);
     env.slot.append(qr);
     const how = document.createElement('p'); how.className = 'card-how';
     how.textContent = 'Escanea el código con la cámara, sube tus fotos y mira las de todos.';
-    card.append(plaque(info.couple), dateRow(info.date), env.root, how);
+    card.append(plaque(info.couple), env.root, how);
+    card.insertAdjacentHTML('beforeend', flowers + flowers);
     return card;
   }));
 }

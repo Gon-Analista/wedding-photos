@@ -35,7 +35,7 @@ Pruebas automáticas: `npm test`
    npx wrangler r2 bucket create pasame-las-fotos
    ```
 
-3. En `wrangler.jsonc`, pega el `database_id` que mostró el segundo comando y cambia `COUPLE` y `EVENT_DATE`.
+3. En `wrangler.jsonc`, pega el `database_id` que mostró el segundo comando y revisa `COUPLE`.
 
 4. Publica. Al final verás la dirección `https://pasame-las-fotos.<tu-subdominio>.workers.dev`:
 

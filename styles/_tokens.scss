@@ -1,0 +1,63 @@
+@use 'sass:color';
+@use 'sass:list';
+
+$paper: #fcf9ef;
+$ink: #51473f;
+$soft: #72655a;
+$sand: #c7b299;
+$line: #e6dcc9;
+$pink: #d93672;
+$red: #d93349;
+$coral: #e08e79;
+$olive: #73785b;
+$cream: #fffdf6;
+$night: #2b2520;
+
+$red-dark: color.adjust($red, $lightness: -10%);
+$pink-dark: color.adjust($pink, $lightness: -9%);
+$olive-dark: color.adjust($olive, $lightness: -9%);
+
+// Tonos suaves para fichas y fotos que aún cargan: fondo y mancha del dibujo
+$tints: (
+  (#f7ded3, #eba994),
+  (#e6e8d4, #b9bf98),
+  (#f3e6c8, #e2c078),
+  (#f8dbe3, #ee9fb7),
+  (#ece3d6, #cdb898),
+);
+
+$script: Licorice, cursive;
+$caps: Delius, Poppins, sans-serif;
+$sans: Poppins, system-ui, sans-serif;
+
+$ease-out: cubic-bezier(.2, .8, .25, 1);
+
+@mixin wide { @media (min-width: 760px) { @content; } }
+@mixin hover { @media (hover: hover) { &:hover:not(:disabled) { @content; } } }
+@mixin motion { @media (prefers-reduced-motion: no-preference) { @content; } }
+@mixin script($size, $leading: 1) { font: 400 #{$size}/#{$leading} $script; }
+
+// El doble borde de la placa, reutilizado en botones y tarjetas
+@mixin stitched($inset: 4px, $color: rgba($cream, .6)) {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: $inset;
+    border: 1.5px solid $color;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+}
+
+// Reparte la paleta suave entre hermanos
+@mixin tinted {
+  @for $i from 1 through list.length($tints) {
+    &:nth-child(#{list.length($tints)}n + #{$i}) {
+      --bg: #{list.nth(list.nth($tints, $i), 1)};
+      --blob: #{list.nth(list.nth($tints, $i), 2)};
+    }
+  }
+}
+
+@mixin lines { background: url(/lines.svg) center / cover no-repeat; }

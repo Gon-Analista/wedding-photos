@@ -3,6 +3,8 @@
   "name": "pasame-las-fotos",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+  // Compila styles/*.scss a public/styles.css en cada `dev` y `deploy`
+  "build": { "command": "npm run css", "watch_dir": "styles" },
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [
     {
@@ -16,7 +18,6 @@
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "pasame-las-fotos" }],
   "vars": {
     "COUPLE": "Constanze y Andrés",
-    "EVENT_DATE": "2027-02-26",
     // Deja de aceptar fotos antes de pasar los 10 GB gratuitos de R2
     "MAX_TOTAL_GB": "9.5",
     "R2_BUCKET": "pasame-las-fotos"

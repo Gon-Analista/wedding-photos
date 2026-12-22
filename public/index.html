@@ -21,7 +21,6 @@
   <header class="hero">
     <div class="hero-words">
       <h1 id="couple"></h1>
-      <p id="date"></p>
       <p class="hero-text" id="intro">Sube tus fotos y mira las de todos.</p>
       <a id="admin-link" class="hero-link" href="/novios" hidden>Panel de los novios</a>
     </div>
@@ -37,7 +36,11 @@
     </div>
     <button id="fresh" class="fresh" hidden></button>
     <ul id="grid" class="grid"></ul>
-    <p id="empty" class="empty" hidden>Todavía no hay fotos. La primera puede ser la tuya.</p>
+    <section id="empty" class="ideas" hidden>
+      <h2>Estrena el álbum</h2>
+      <p>Todavía no hay fotos. Aquí van unas ideas para la primera.</p>
+      <ul id="ideas"></ul>
+    </section>
     <div id="sentinel"></div>
     <p id="toast" class="toast" hidden>Que nunca falten los motivos para brindar</p>
     <p id="load-error" class="empty" hidden>No se pudieron cargar las fotos. <button class="link" id="load-retry">Reintentar</button></p>

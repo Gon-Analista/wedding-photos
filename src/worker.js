@@ -74,7 +74,7 @@ async function enter(req, env, url) {
   const k = typeof key === 'string' ? key : '';
   const admin = await same(k, env.ADMIN_KEY);
   if (!admin && !(await same(k, env.GUEST_KEY))) throw new HttpError(401, 'Este enlace no es válido');
-  const res = json({ admin, couple: env.COUPLE, date: env.EVENT_DATE });
+  const res = json({ admin, couple: env.COUPLE });
   const attrs = `Path=/; Max-Age=15552000; HttpOnly; SameSite=Lax${url.protocol === 'https:' ? '; Secure' : ''}`;
   res.headers.append('set-cookie', `${admin ? 'admin' : 'guest'}=${encodeURIComponent(k)}; ${attrs}`);
   if (!UID.test(cookies(req).device || '')) {
@@ -212,7 +212,7 @@ async function adminRoute(req, env, path, url) {
   if (path === '/api/admin' && req.method === 'GET') {
     const ev = await eventRow(env);
     return json({
-      couple: env.COUPLE, date: env.EVENT_DATE,
+      couple: env.COUPLE,
       photos: ev.photos, bytes: ev.bytes, open: !!ev.uploads_open,
       maxBytes: Number(env.MAX_TOTAL_GB) * 1e9,
       guestUrl: `${url.origin}/#${encodeURIComponent(env.GUEST_KEY)}`,
@@ -240,7 +240,7 @@ async function route(req, env) {
   if (path === '/api/enter' && m === 'POST') return enter(req, env, url);
 
   const who = await identify(req, env);
-  if (path === '/api/me' && m === 'GET') return json({ admin: who.admin, couple: env.COUPLE, date: env.EVENT_DATE });
+  if (path === '/api/me' && m === 'GET') return json({ admin: who.admin, couple: env.COUPLE });
   if (path === '/api/photos' && m === 'GET') return list(env, who, url);
   if (path === '/api/photos' && m === 'POST') return finishUpload(req, env, who);
   if (path === '/api/uploads' && m === 'POST') return startUpload(env);
