@@ -24,6 +24,15 @@ export const drawings = {
   selfie: wrap(
     `<path d="M20 38h68v43H20z"/>`,
     `<path d="M32 34l5-11h19l5 11h16q7 0 7 7v31q0 7-7 7H18q-7 0-7-7V41q0-7 7-7z"/><circle cx="47" cy="55" r="15"/><circle cx="47" cy="55" r="8"/><path d="M73 43h4M80 12v9M90 17l-6 6"/>`),
+  beso: wrap(
+    `<path transform="translate(44 60) scale(2.7)" d="M0 9C-14-1-9-12-3-10q3 1 3 4 0-3 3-4C9-12 14-1 0 9z"/>`,
+    `${heart(40, 55, 2.7)}${heart(72, 34, 1.5)}<path d="M20 20l5 5M30 14l1 7M14 30l7 1M82 62l7 3M78 70l5 6"/>`),
+  gala: wrap(
+    `<path d="M22 40l26 13-26 17zM82 40L56 53l26 17z"/>`,
+    `<path d="M16 34q-3 15 0 32 15-4 26-12v-8q-11-8-26-12zM84 34q3 15 0 32-15-4-26-12v-8q11-8 26-12zM43 42h14q3 8 0 16H43q-3-8 0-16zM24 45l10 4M24 56l10-4M76 45l-10 4M76 56l-10-4M50 72v.500M50 84v.500M50 14v8M38 18l3 6M62 18l-3 6"/>`),
+  disco: wrap(
+    `<circle cx="54" cy="54" r="38"/>`,
+    `<circle cx="50" cy="50" r="38"/><circle cx="50" cy="50" r="28"/><circle cx="50" cy="50" r="13"/><circle cx="50" cy="50" r="3"/><path d="M50 17a33 33 0 0 1 28 16M50 83a33 33 0 0 1-28-16"/>`),
 };
 
 // Gerberas burdeos con hojas, como las del marco de la cuenta regresiva.

@@ -28,6 +28,16 @@
   </header>
 
   <main>
+    <section id="missions" class="missions" aria-labelledby="missions-title">
+      <h2 id="missions-title">Retos para tu cámara</h2>
+      <p id="missions-text"></p>
+      <ul id="missions-list"></ul>
+    </section>
+    <a id="playlist" class="playlist" target="_blank" rel="noopener noreferrer" hidden>
+      <span id="playlist-art" class="playlist-art"></span>
+      <span class="playlist-words"><strong>Y a bailar también…</strong> Agrega tus canciones a la lista de Spotify.</span>
+      <span class="playlist-go">Abrir</span>
+    </a>
     <div class="bar" id="photos">
       <p id="count" role="status"></p>
       <label class="name">Tu nombre
@@ -36,11 +46,7 @@
     </div>
     <button id="fresh" class="fresh" hidden></button>
     <ul id="grid" class="grid"></ul>
-    <section id="empty" class="ideas" hidden>
-      <h2>Estrena el álbum</h2>
-      <p>Todavía no hay fotos. Aquí van unas ideas para la primera.</p>
-      <ul id="ideas"></ul>
-    </section>
+    <p id="empty" class="empty" hidden>Todavía no hay fotos. Elige un reto y estrena el álbum.</p>
     <div id="sentinel"></div>
     <p id="toast" class="toast" hidden>Que nunca falten los motivos para brindar</p>
     <p id="load-error" class="empty" hidden>No se pudieron cargar las fotos. <button class="link" id="load-retry">Reintentar</button></p>

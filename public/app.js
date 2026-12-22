@@ -18,10 +18,17 @@ async function start() {
     admin = me.admin;
     $('couple').append(plaque(me.couple));
     $('couple').firstChild.insertAdjacentHTML('beforeend', flowers);
+    document.querySelector('.hero').insertAdjacentHTML('beforeend', flowers + flowers);
     env = envelope('', me.couple);
     $('envelope').append(env.root);
     document.title = `Fotos de ${me.couple}`;
     $('admin-link').hidden = !admin;
+    if (/^https:\/\/open\.spotify\.com\//.test(me.playlist || '')) {
+      $('playlist-art').innerHTML = drawings.disco;
+      $('playlist').href = me.playlist;
+      $('playlist').hidden = false;
+      reveal($('playlist'));
+    }
     $('gate').hidden = true;
     $('album').hidden = false;
     peek();
@@ -75,19 +82,50 @@ $('see').onclick = () => {
   $('photos').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
 };
 
-$('ideas').append(...[
-  ['brindis', 'El brindis'], ['pista', 'La pista de baile'], ['selfie', 'Tu mesa'],
-  ['torta', 'La torta'], ['ramo', 'El ramo'], ['anillos', 'Los anillos'],
-].map(([key, text]) => {
+/* ---------- Retos ---------- */
+const MISSIONS = [
+  ['brindis', 'Un brindis con tu mesa'], ['pista', 'El mejor paso de baile'],
+  ['selfie', 'Una selfie con los novios'], ['beso', 'Un beso robado'],
+  ['gala', 'El más elegante'], ['torta', 'El corte de la torta'],
+  ['ramo', 'Quién atrapa el ramo'], ['anillos', 'Los anillos de cerca'],
+];
+const missionCards = new Map();
+const missionOf = new WeakMap(); // archivo → reto con el que se eligió
+let mission = null;
+const doneMissions = new Set((() => { try { return JSON.parse(localStorage.getItem('missions')) || []; } catch { return []; } })());
+
+function paintMissions() {
+  for (const [key, { li, state }] of missionCards) {
+    li.classList.toggle('done', doneMissions.has(key));
+    state.textContent = doneMissions.has(key) ? ' (cumplido)' : '';
+  }
+  const n = doneMissions.size;
+  $('missions-text').textContent = n === 0 ? 'Toca uno y sube tu foto.'
+    : n < MISSIONS.length ? `Llevas ${n} de ${MISSIONS.length}.` : '¡Los cumpliste todos! Gracias por tantas fotos.';
+}
+
+function completeMission(key) {
+  if (!key || doneMissions.has(key)) return;
+  doneMissions.add(key);
+  try { localStorage.setItem('missions', JSON.stringify([...doneMissions])); } catch {}
+  paintMissions();
+}
+
+$('missions-list').append(...MISSIONS.map(([key, text]) => {
   const li = document.createElement('li');
   const btn = document.createElement('button');
   btn.innerHTML = drawings[key];
-  btn.append(Object.assign(document.createElement('span'), { textContent: text }));
-  btn.onclick = pick;
+  const state = Object.assign(document.createElement('span'), { className: 'sr-only' });
+  btn.append(Object.assign(document.createElement('span'), { className: 'mission-text', textContent: text }), state);
+  // El clic en el selector borra el reto anterior, así que se anota después.
+  btn.onclick = () => { pick(); mission = key; };
   li.append(btn);
+  missionCards.set(key, { li, state });
   return li;
 }));
-[...$('ideas').children].forEach(reveal);
+$('files').addEventListener('click', () => { mission = null; });
+paintMissions();
+[...$('missions-list').children].forEach(reveal);
 
 // Las tres fotos más recientes se asoman del sobre; si faltan, las reemplaza un dibujo.
 let peeking = null;
@@ -116,6 +154,7 @@ function refresh() {
   $('toast').hidden = more || photos.size === 0;
   $('count').textContent = plural(total, 'foto', 'fotos');
   $('empty').hidden = total > 0 || photos.size > 0;
+  $('missions').classList.toggle('strip', total > 0);
   $('fresh').hidden = pending.length === 0;
   $('fresh').textContent = plural(pending.length, 'foto nueva', 'fotos nuevas');
 }
@@ -126,7 +165,7 @@ function apply(r) {
   $('upload').hidden = !r.open; $('closed').hidden = r.open;
   $('intro').hidden = !r.open;
   $('envelope').disabled = !r.open;
-  $('ideas').hidden = !r.open;
+  $('missions').hidden = !r.open;
   env.label.textContent = r.open ? 'Toca para subir tus fotos' : 'Gracias por compartir';
 }
 
@@ -262,6 +301,7 @@ async function worker() {
       const p = await send(file);
       if (!photos.has(p.id)) { addPhoto(p, true); total++; }
       done++;
+      completeMission(missionOf.get(file));
       refresh();
     } catch (e) {
       const network = !(e instanceof ApiError);
@@ -283,7 +323,7 @@ function enqueue(files) {
   while (active < Math.min(2, active + queue.length)) worker();
   showProgress();
 }
-$('files').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; enqueue(f); };
+$('files').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; if (mission) f.forEach((x) => missionOf.set(x, mission)); enqueue(f); };
 $('retry').onclick = () => enqueue(failed.filter((f) => f.retry).map((f) => f.file));
 addEventListener('beforeunload', (e) => { if (active) e.preventDefault(); });
 

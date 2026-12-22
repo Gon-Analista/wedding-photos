@@ -1,2 +1,4 @@
 GUEST_KEY=invitados-de-prueba
 ADMIN_KEY=novios-de-prueba
+# Opcional: lista de Spotify que se muestra a los invitados
+# PLAYLIST_URL=https://open.spotify.com/playlist/...

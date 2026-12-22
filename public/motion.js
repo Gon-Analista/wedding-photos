@@ -54,7 +54,7 @@ export function intro() {
     .add('.env-slot', { translateY: ['55%', '0%'], opacity: [0, 1], duration: 900, ease: 'outBack(1.2)' }, 1800);
 
   // Vaivén suave y continuo
-  animate($$('.plaque .flowers', hero), { rotate: [-2.5, 2.5], duration: 3600, alternate: true, loop: true, ease: 'inOut(2)', delay: 2200 });
+  animate($$('.flowers', hero), { rotate: [-2.5, 2.5], duration: 3600, alternate: true, loop: true, ease: 'inOut(2)', delay: 2200 });
   animate($$('.plaque', hero), { rotate: [-0.7, 0.7], duration: 4200, alternate: true, loop: true, ease: 'inOut(2)', delay: 2200 });
 }
 

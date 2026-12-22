@@ -58,6 +58,8 @@ Pruebas automáticas: `npm test`
    npx wrangler secret put ADMIN_KEY
    ```
 
+   Opcional: con `npx wrangler secret put PLAYLIST_URL` guardas una lista de Spotify y los invitados verán un botón para abrirla.
+
 6. Abre `https://<tu-dirección>/novios#<ADMIN_KEY>`. Ahí están el QR para imprimir, la descarga y el botón para cerrar la subida. **No compartas ese enlace con los invitados.**
 
    Si cambias `GUEST_KEY` o la dirección, los QR ya impresos dejan de funcionar.

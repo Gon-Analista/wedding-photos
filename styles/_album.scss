@@ -13,6 +13,19 @@
   h1 { font: inherit; }
   h1 .plaque { width: min(66vw, 270px); margin-inline: auto; }
 
+  // Ramos de los extremos: solo donde sobra ancho
+  > .flowers {
+    display: none;
+    position: absolute;
+    z-index: -1;
+    width: clamp(170px, 19vw, 300px);
+
+    @media (min-width: 1000px) { display: block; }
+    left: -34px;
+    bottom: 14px;
+    & + .flowers { inset: -30px -34px auto auto; }
+  }
+
   &-text { margin-top: 14px; font-size: 1.05rem; }
   &-link { display: inline-block; padding: 10px 0; color: $pink-dark; font-weight: 600; }
 
@@ -130,24 +143,26 @@
   @include wide { --row: 210px; gap: 8px; padding-inline: 24px; }
 }
 
-.ideas {
-  padding: 18px 16px 20px;
+// Retos: en rejilla con el álbum vacío; en tira deslizable (.strip) cuando ya hay fotos
+.missions {
+  padding: 22px 0 16px;
   text-align: center;
 
-  h2 { @include script(3.2rem, .95); color: $pink; }
-  > p { max-width: 32ch; margin: 6px auto 20px; }
+  h2 { @include script(3rem, .95); color: $pink; }
+  > p { margin: 6px 20px 16px; }
 
   ul {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 14px;
-    max-width: 760px;
+    max-width: 980px;
     margin-inline: auto;
+    padding: 4px 16px;
 
-    @include wide { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    @include wide { grid-template-columns: repeat(4, 1fr); gap: 18px; padding-inline: 24px; }
   }
 
-  li { @include tinted; }
+  li { @include tinted; position: relative; }
 
   button {
     @include stitched(6px, rgba($cream, .95));
@@ -155,22 +170,100 @@
     flex-direction: column;
     align-items: center;
     width: 100%;
-    padding: 20px 10px 14px;
+    height: 100%;
+    padding: 18px 14px 16px;
     border: 0;
     border-radius: 18px;
     background: var(--bg);
     cursor: pointer;
     transition: scale .25s $ease-out;
 
-    .drawing { width: 62%; }
-    span { @include script(1.9rem); margin-top: 8px; }
-
+    .drawing { width: 58%; max-width: 104px; }
     @include hover { scale: 1.03; }
     &:active { scale: .97; }
   }
+
+  .mission-text { @include script(1.75rem, .95); margin-top: 10px; text-wrap: balance; }
+
+  // Sello de lacre con un visto al cumplirlo
+  li::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 40px;
+    height: 40px;
+    border-radius: 48% 52% 55% 45% / 52% 46% 54% 48%;
+    background: #646931 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23f3efd9' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21l6 6 11-13'/%3E%3C/svg%3E");
+    box-shadow: 0 2px 5px rgba($night, .3);
+    scale: 0;
+    rotate: -50deg;
+    transition: scale .45s cubic-bezier(.3, 1.8, .5, 1), rotate .45s $ease-out;
+  }
+  li.done::after { scale: 1; rotate: -8deg; }
+
+  &.strip ul {
+    display: flex;
+    gap: 12px;
+    max-width: none;
+    padding: 8px 16px 10px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+
+    // Centra la tira solo si cabe entera
+    > :first-child { margin-left: auto; }
+    > :last-child { margin-right: auto; }
+  }
+  &.strip li { flex: none; width: 146px; scroll-snap-align: start; }
 }
 
-.empty { padding: 40px 20px; color: $soft; text-align: center; }
+@keyframes spin { to { rotate: 1turn; } }
+
+.playlist {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 640px;
+  margin: 6px 16px 14px;
+  padding: 14px 18px 14px 14px;
+  border-radius: 20px;
+  background: $olive-dark;
+  color: #fff;
+  text-decoration: none;
+
+  @include wide { margin-inline: auto; }
+
+  &-art {
+    --blob: #{$coral};
+    flex: none;
+    width: 62px;
+    .line { stroke: $cream; }
+    @include motion { .drawing { animation: spin 7s linear infinite; } }
+  }
+
+  &-words {
+    flex: 1;
+    min-width: 0;
+    font-size: .92rem;
+    line-height: 1.35;
+    strong { @include script(1.9rem, 1); display: block; margin-bottom: 2px; }
+  }
+
+  &-go {
+    flex: none;
+    padding: 10px 14px;
+    border-radius: 20px;
+    background: $cream;
+    color: $ink;
+    font-weight: 600;
+    font-size: .88rem;
+  }
+}
+
+.empty { padding: 22px 20px 30px; color: $soft; text-align: center; }
 
 .toast {
   @include script(3rem, .95);
