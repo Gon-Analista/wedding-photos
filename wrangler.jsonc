@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pasame-las-fotos",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pasame-las-fotos",
+      // Pega aquí el id que muestra `wrangler d1 create pasame-las-fotos`
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "pasame-las-fotos" }],
+  "vars": {
+    "COUPLE": "Ana y Luis",
+    "EVENT_DATE": "2027-06-12",
+    // Deja de aceptar fotos antes de pasar los 10 GB gratuitos de R2
+    "MAX_TOTAL_GB": "9.5",
+    "R2_BUCKET": "pasame-las-fotos"
+  }
+  // Secretos (nunca en este archivo): GUEST_KEY, ADMIN_KEY y, para que las fotos
+  // vayan directo a R2, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
+}

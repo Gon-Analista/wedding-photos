@@ -1,0 +1,274 @@
+import { presign } from './presign.js';
+
+const PAGE = 40;
+const MAX_PHOTO = 15 * 1024 * 1024;
+const MAX_THUMB = 400 * 1024;
+const HALF_DAY = 12 * 3600 * 1000;
+const UID = /^[0-9a-f-]{36}$/;
+
+class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+const json = (data, headers = {}) =>
+  Response.json(data, { headers: { 'cache-control': 'no-store', ...headers } });
+
+function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.get('cookie') || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  }
+  return out;
+}
+
+async function same(a, b) {
+  if (!a || !b) return false;
+  const e = new TextEncoder();
+  const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest('SHA-256', e.encode(s))));
+  return crypto.subtle.timingSafeEqual(x, y);
+}
+
+const s3 = (env) =>
+  env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && (env.R2_ENDPOINT || env.R2_ACCOUNT_ID)
+    ? {
+        endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        bucket: env.R2_BUCKET,
+        accessKeyId: env.R2_ACCESS_KEY_ID,
+        secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+      }
+    : null;
+
+const objectKey = (kind, uid) => `${kind === 'thumb' ? 'thumbs' : 'photos'}/${uid}.jpg`;
+
+// La firma se fecha en bloques de 12 h para que la URL no cambie y el navegador use su caché.
+const readUrl = (cfg, kind, uid) =>
+  presign(cfg, 'GET', objectKey(kind, uid), {
+    expires: 86400,
+    now: Math.floor(Date.now() / HALF_DAY) * HALF_DAY,
+    query: { 'response-cache-control': 'private, max-age=43200, immutable' },
+  });
+
+async function body(req) {
+  try {
+    const b = await req.json();
+    if (b && typeof b === 'object') return b;
+  } catch {}
+  throw new HttpError(400, 'Petición no válida');
+}
+
+const intParam = (url, name) => {
+  const v = url.searchParams.get(name);
+  if (v === null) return null;
+  const n = Number(v);
+  if (!Number.isSafeInteger(n) || n < 0) throw new HttpError(400, 'Petición no válida');
+  return n;
+};
+
+const inRange = (n, max) => Number.isInteger(n) && n > 0 && n <= max;
+
+const eventRow = (env) => env.DB.prepare('SELECT photos, bytes, uploads_open FROM event WHERE id = 1').first();
+
+async function enter(req, env, url) {
+  const { key } = await body(req);
+  const k = typeof key === 'string' ? key : '';
+  const admin = await same(k, env.ADMIN_KEY);
+  if (!admin && !(await same(k, env.GUEST_KEY))) throw new HttpError(401, 'Este enlace no es válido');
+  const res = json({ admin, couple: env.COUPLE, date: env.EVENT_DATE });
+  const attrs = `Path=/; Max-Age=15552000; HttpOnly; SameSite=Lax${url.protocol === 'https:' ? '; Secure' : ''}`;
+  res.headers.append('set-cookie', `${admin ? 'admin' : 'guest'}=${encodeURIComponent(k)}; ${attrs}`);
+  if (!UID.test(cookies(req).device || '')) {
+    res.headers.append('set-cookie', `device=${crypto.randomUUID()}; ${attrs}`);
+  }
+  return res;
+}
+
+async function identify(req, env) {
+  const c = cookies(req);
+  const dec = (s) => { try { return decodeURIComponent(s || ''); } catch { return ''; } };
+  const admin = await same(dec(c.admin), env.ADMIN_KEY);
+  if (!admin && !(await same(dec(c.guest), env.GUEST_KEY))) throw new HttpError(401, 'Escanea el código QR para entrar');
+  return { admin, device: UID.test(c.device || '') ? c.device : null };
+}
+
+async function view(env, who, cfg, p) {
+  return {
+    id: p.id, name: p.name, w: p.width, h: p.height, at: p.created_at,
+    mine: p.owner === who.device,
+    thumb: cfg ? await readUrl(cfg, 'thumb', p.uid) : `/api/photos/${p.id}/thumb`,
+  };
+}
+
+async function list(env, who, url) {
+  const before = intParam(url, 'before');
+  const after = intParam(url, 'after');
+  const since = intParam(url, 'since');
+  const now = Date.now();
+  const q = after !== null
+    ? env.DB.prepare('SELECT * FROM photos WHERE id > ? AND deleted_at IS NULL ORDER BY id LIMIT ?').bind(after, PAGE)
+    : env.DB.prepare('SELECT * FROM photos WHERE id < ? AND deleted_at IS NULL ORDER BY id DESC LIMIT ?')
+        .bind(before ?? Number.MAX_SAFE_INTEGER, PAGE);
+  const [rows, ev, gone] = await env.DB.batch([
+    q,
+    env.DB.prepare('SELECT photos, uploads_open FROM event WHERE id = 1'),
+    env.DB.prepare('SELECT id FROM photos WHERE deleted_at IS NOT NULL AND deleted_at >= ?').bind(since ?? now),
+  ]);
+  const cfg = s3(env);
+  return json({
+    photos: await Promise.all(rows.results.map((p) => view(env, who, cfg, p))),
+    more: rows.results.length === PAGE,
+    deleted: gone.results.map((r) => r.id),
+    total: ev.results[0].photos,
+    open: !!ev.results[0].uploads_open,
+    now,
+  });
+}
+
+async function assertOpen(env) {
+  const ev = await eventRow(env);
+  if (!ev.uploads_open) throw new HttpError(403, 'Los novios ya cerraron la subida de fotos');
+  if (ev.bytes >= Number(env.MAX_TOTAL_GB) * 1e9) throw new HttpError(507, 'El álbum está lleno');
+}
+
+async function startUpload(env) {
+  await assertOpen(env);
+  const uid = crypto.randomUUID();
+  const cfg = s3(env);
+  const put = (kind) => cfg
+    ? presign(cfg, 'PUT', objectKey(kind, uid), { expires: 3600, headers: { 'content-type': 'image/jpeg' } })
+    : `/api/uploads/${uid}/${kind}`;
+  return json({ uid, photo: await put('photo'), thumb: await put('thumb') });
+}
+
+// Solo se usa sin credenciales S3 (desarrollo local o instalación mínima).
+async function proxyUpload(req, env, uid, kind) {
+  if (s3(env)) throw new HttpError(404, 'No existe');
+  const size = Number(req.headers.get('content-length'));
+  if (!inRange(size, kind === 'thumb' ? MAX_THUMB : MAX_PHOTO)) throw new HttpError(413, 'La foto pesa demasiado');
+  await assertOpen(env);
+  // Si ya existe no se sobrescribe: así un reintento es inofensivo.
+  await env.BUCKET.put(objectKey(kind, uid), req.body, {
+    httpMetadata: { contentType: 'image/jpeg' },
+    onlyIf: { etagDoesNotMatch: '*' },
+  });
+  return json({ ok: true });
+}
+
+async function finishUpload(req, env, who) {
+  const { uid, name, w, h } = await body(req);
+  if (!who.device) throw new HttpError(401, 'Escanea el código QR para entrar');
+  if (typeof uid !== 'string' || !UID.test(uid) || !inRange(w, 20000) || !inRange(h, 20000)) {
+    throw new HttpError(400, 'Petición no válida');
+  }
+  const cfg = s3(env);
+  const find = () => env.DB.prepare('SELECT * FROM photos WHERE uid = ? AND owner = ? AND deleted_at IS NULL').bind(uid, who.device).first();
+  const known = await find();
+  if (known) return json(await view(env, who, cfg, known));
+
+  await assertOpen(env);
+  const keys = [objectKey('photo', uid), objectKey('thumb', uid)];
+  const [photo, thumb] = await Promise.all(keys.map((k) => env.BUCKET.head(k)));
+  if (!photo || !thumb) throw new HttpError(409, 'La foto no terminó de subir');
+  if (photo.size > MAX_PHOTO || thumb.size > MAX_THUMB) {
+    await env.BUCKET.delete(keys);
+    throw new HttpError(413, 'La foto pesa demasiado');
+  }
+  const clean = String(name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
+  const row = await env.DB.prepare(
+    'INSERT INTO photos (uid, owner, name, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO NOTHING RETURNING *',
+  ).bind(uid, who.device, clean, w, h, photo.size + thumb.size, Date.now()).first() || (await find());
+  if (!row) throw new HttpError(409, 'Esa foto ya existe');
+  return json(await view(env, who, cfg, row));
+}
+
+async function readPhoto(env, id, kind) {
+  const p = await env.DB.prepare('SELECT uid FROM photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+  if (!p) throw new HttpError(404, 'Esta foto ya no está');
+  const cfg = s3(env);
+  if (cfg) return json({ url: await readUrl(cfg, kind, p.uid) });
+  const obj = await env.BUCKET.get(objectKey(kind, p.uid));
+  if (!obj) throw new HttpError(404, 'Esta foto ya no está');
+  return new Response(obj.body, {
+    headers: {
+      'content-type': 'image/jpeg',
+      'content-length': String(obj.size),
+      'cache-control': 'private, max-age=43200, immutable',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
+async function removePhoto(env, who, id) {
+  const p = await env.DB.prepare('SELECT uid, owner FROM photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+  if (!p) return json({ ok: true });
+  if (!who.admin && p.owner !== who.device) throw new HttpError(403, 'Solo puedes borrar tus fotos');
+  // Primero los archivos: si fallan, la foto sigue visible y se puede reintentar.
+  await env.BUCKET.delete([objectKey('photo', p.uid), objectKey('thumb', p.uid)]);
+  await env.DB.prepare('UPDATE photos SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').bind(Date.now(), id).run();
+  return json({ ok: true });
+}
+
+async function adminRoute(req, env, path, url) {
+  if (path === '/api/admin' && req.method === 'GET') {
+    const ev = await eventRow(env);
+    return json({
+      couple: env.COUPLE, date: env.EVENT_DATE,
+      photos: ev.photos, bytes: ev.bytes, open: !!ev.uploads_open,
+      maxBytes: Number(env.MAX_TOTAL_GB) * 1e9,
+      guestUrl: `${url.origin}/#${encodeURIComponent(env.GUEST_KEY)}`,
+    });
+  }
+  if (path === '/api/admin/open' && req.method === 'PUT') {
+    const { open } = await body(req);
+    await env.DB.prepare('UPDATE event SET uploads_open = ? WHERE id = 1').bind(open ? 1 : 0).run();
+    return json({ open: !!open });
+  }
+  if (path === '/api/admin/photos' && req.method === 'GET') {
+    const { results } = await env.DB.prepare(
+      'SELECT id, name, bytes, created_at AS at FROM photos WHERE id > ? AND deleted_at IS NULL ORDER BY id LIMIT 1000',
+    ).bind(intParam(url, 'after') ?? 0).all();
+    return json({ photos: results, more: results.length === 1000 });
+  }
+  throw new HttpError(404, 'No existe');
+}
+
+async function route(req, env) {
+  const url = new URL(req.url);
+  const path = url.pathname;
+  const m = req.method;
+  if (!env.GUEST_KEY || !env.ADMIN_KEY) throw new HttpError(500, 'Faltan los secretos GUEST_KEY y ADMIN_KEY');
+  if (path === '/api/enter' && m === 'POST') return enter(req, env, url);
+
+  const who = await identify(req, env);
+  if (path === '/api/me' && m === 'GET') return json({ admin: who.admin, couple: env.COUPLE, date: env.EVENT_DATE });
+  if (path === '/api/photos' && m === 'GET') return list(env, who, url);
+  if (path === '/api/photos' && m === 'POST') return finishUpload(req, env, who);
+  if (path === '/api/uploads' && m === 'POST') return startUpload(env);
+
+  let match = path.match(/^\/api\/uploads\/([0-9a-f-]{36})\/(photo|thumb)$/);
+  if (match && m === 'PUT') return proxyUpload(req, env, match[1], match[2]);
+  match = path.match(/^\/api\/photos\/(\d{1,15})(?:\/(photo|thumb))?$/);
+  if (match && match[2] && m === 'GET') return readPhoto(env, Number(match[1]), match[2]);
+  if (match && !match[2] && m === 'DELETE') return removePhoto(env, who, Number(match[1]));
+
+  if (path === '/api/admin' || path.startsWith('/api/admin/')) {
+    if (!who.admin) throw new HttpError(403, 'Solo para los novios');
+    return adminRoute(req, env, path, url);
+  }
+  throw new HttpError(404, 'No existe');
+}
+
+export default {
+  async fetch(req, env) {
+    try {
+      return await route(req, env);
+    } catch (e) {
+      const known = e instanceof HttpError;
+      if (!known) console.error(e);
+      return Response.json(
+        { error: known ? e.message : 'Algo falló. Inténtalo de nuevo.' },
+        { status: known ? e.status : 500, headers: { 'cache-control': 'no-store' } },
+      );
+    }
+  },
+};

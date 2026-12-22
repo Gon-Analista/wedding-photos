@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a80f5c">
+<title>Pásame las Fotos</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<main id="gate" class="gate" hidden>
+  <h1>Pásame las Fotos</h1>
+  <p id="gate-text"></p>
+  <button id="gate-retry" class="btn" hidden>Reintentar</button>
+</main>
+
+<div id="album" hidden>
+  <header class="hero">
+    <p class="hero-date" id="date"></p>
+    <h1 id="couple"></h1>
+    <p class="hero-text" id="intro">Sube las fotos que tomaste y mira las de todos.</p>
+    <a id="admin-link" class="hero-link" href="/novios" hidden>Panel de los novios</a>
+  </header>
+
+  <main>
+    <div class="bar">
+      <p id="count" role="status"></p>
+      <label class="name">Tu nombre
+        <input id="name" maxlength="40" autocomplete="given-name" placeholder="Opcional">
+      </label>
+    </div>
+    <button id="fresh" class="fresh" hidden></button>
+    <ul id="grid" class="grid"></ul>
+    <p id="empty" class="empty" hidden>Todavía no hay fotos. La primera puede ser la tuya.</p>
+    <div id="sentinel"></div>
+    <p id="load-error" class="empty" hidden>No se pudieron cargar las fotos. <button class="link" id="load-retry">Reintentar</button></p>
+  </main>
+
+  <div class="dock" id="dock">
+    <div id="progress" class="progress" hidden>
+      <p id="progress-text" role="status"></p>
+      <progress id="progress-bar" max="1" value="0"></progress>
+      <button id="retry" class="link" hidden>Reintentar</button>
+    </div>
+    <label class="btn upload" id="upload">
+      <input id="files" type="file" accept="image/*" multiple>
+      <span>Subir fotos</span>
+    </label>
+    <p id="closed" class="closed" hidden>La subida de fotos ya cerró. Puedes seguir viendo el álbum.</p>
+  </div>
+</div>
+
+<dialog id="viewer" class="viewer" aria-label="Foto">
+  <img id="full" alt="">
+  <button id="prev" class="nav prev" aria-label="Foto más nueva"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="next" class="nav next" aria-label="Foto anterior"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="viewer-top"><p id="caption"></p><button id="close" class="chip">Cerrar</button></div>
+  <div class="viewer-bottom">
+    <button id="save" class="chip solid">Descargar</button>
+    <button id="delete" class="chip">Borrar</button>
+  </div>
+</dialog>
+<noscript>Activa JavaScript para ver y subir fotos.</noscript>
+</body>
+</html>

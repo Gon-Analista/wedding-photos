@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a80f5c">
+<title>Panel de los novios</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/novios.js"></script>
+</head>
+<body>
+<main id="gate" class="gate" hidden>
+  <h1>Panel de los novios</h1>
+  <p id="gate-text"></p>
+</main>
+<div id="panel-root" hidden>
+  <header class="hero small">
+    <h1 id="couple"></h1>
+    <p class="hero-text" id="stats"></p>
+    <a class="hero-link" href="/">Ver el álbum y borrar fotos</a>
+  </header>
+  <main class="panel">
+    <section>
+      <h2>Descargar todo</h2>
+      <p id="dl-text" class="muted"></p>
+      <ol id="parts" class="parts"></ol>
+      <button id="prepare" class="btn">Preparar descarga</button>
+      <p id="dl-error" class="error" role="alert" hidden></p>
+    </section>
+    <section>
+      <h2>Subida de fotos</h2>
+      <p id="open-text" role="status"></p>
+      <button id="toggle" class="btn quiet"></button>
+    </section>
+    <section class="print">
+      <h2>Código QR para las mesas</h2>
+      <p class="muted">Cualquiera con este código puede ver y subir fotos. No lo publiques en redes.</p>
+      <fieldset>
+        <label><input type="radio" name="layout" value="poster" checked> Un cartel por hoja</label>
+        <label><input type="radio" name="layout" value="cards"> Cuatro tarjetas por hoja</label>
+      </fieldset>
+      <div class="actions">
+        <button id="print" class="btn">Imprimir</button>
+        <button id="copy" class="btn quiet">Copiar enlace</button>
+      </div>
+      <div id="sheet" class="sheet"></div>
+    </section>
+  </main>
+</div>
+</body>
+</html>
