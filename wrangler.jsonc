@@ -10,8 +10,7 @@
     {
       "binding": "DB",
       "database_name": "pasame-las-fotos",
-      // Pega aquí el id que muestra `wrangler d1 create pasame-las-fotos`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "c4f34cd1-808d-4754-b298-04af2b523934",
       "migrations_dir": "migrations"
     }
   ],
