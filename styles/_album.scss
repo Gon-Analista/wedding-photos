@@ -41,7 +41,7 @@
   background: none;
   cursor: pointer;
 
-  @include hover { .peek { translate: 0 -6%; } }
+  @include hover { .peek { translate: 0 -3%; } }
   &:disabled { cursor: default; }
 
   @include wide { flex: none; width: 370px; margin: 0; }

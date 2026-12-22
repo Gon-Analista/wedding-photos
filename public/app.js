@@ -44,7 +44,7 @@ function addPhoto(p, first) {
   if (photos.has(p.id)) return;
   const li = document.createElement('li');
   // Cada fila respeta la proporción de sus fotos; las panorámicas extremas se recortan.
-  li.style.setProperty('--r', Math.min(2.2, Math.max(0.6, p.w / p.h)).toFixed(3));
+  li.style.setProperty('--r', Math.min(3, Math.max(0.45, p.w / p.h)).toFixed(3));
   const btn = document.createElement('button');
   const img = document.createElement('img');
   img.loading = 'lazy'; img.decoding = 'async';
@@ -100,7 +100,9 @@ function peek() {
     if (peeking && top[i] && !peeking.includes(top[i])) card.classList.add('rise');
     if (top[i]) {
       const img = document.createElement('img');
-      img.src = photos.get(top[i]).thumb; img.alt = '';
+      const p = photos.get(top[i]);
+      card.style.setProperty('--r', (p.w / p.h).toFixed(3));
+      img.src = p.thumb; img.alt = '';
       card.append(img);
     } else card.innerHTML = drawings[key];
     return card;

@@ -87,26 +87,38 @@
   from { translate: 0 62%; }
 }
 
+// Tarjeta con la proporción real de la foto (--r): nunca se recorta.
+// --w y --h son el máximo que puede ocupar sin que la tape el bolsillo.
 .peek {
   @include tinted;
+  --r: 1;
   position: absolute;
-  width: 38%;
-  aspect-ratio: 1;
-  padding: 1.8%;
+  width: calc(min(var(--w), var(--h) * var(--r)) + 3.4cqw);
+  padding: 1.7cqw;
   background: #fff;
   box-shadow: 0 2px 9px rgba($night, .27);
   transition: translate .35s $ease-out;
 
-  img, .drawing { width: 100%; height: 100%; background: var(--bg); }
-  img { display: block; object-fit: cover; }
+  img, .drawing { display: block; width: 100%; height: auto; aspect-ratio: var(--r); background: var(--bg); }
   .drawing { padding: 10%; }
 
-  // posición, giro y orden de las tres tarjetas
-  @each $i, $left, $top, $turn in ((1, 31%, 9%, 0deg), (2, 9%, 19%, -11deg), (3, 53%, 18%, 10deg)) {
+  // La más reciente va al centro, entera; las otras dos asoman a los lados.
+  &:nth-child(1) {
+    --w: 42cqw;
+    --h: 42cqw;
+    z-index: 3;
+    inset: auto 0 42.6%;
+    margin-inline: auto;
+    animation-delay: .36s;
+  }
+
+  @each $i, $side, $turn in ((2, left, -11deg), (3, right, 10deg)) {
     &:nth-child(#{$i}) {
+      --w: 36cqw;
+      --h: 36cqw;
       z-index: 4 - $i;
-      left: $left;
-      top: $top;
+      #{$side}: 6%;
+      bottom: 38%;
       rotate: $turn;
       animation-delay: .12s * (4 - $i);
     }
