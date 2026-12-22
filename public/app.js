@@ -69,6 +69,11 @@ function dropPhoto(id) {
 let env;
 const pick = () => $('files').click();
 $('envelope').onclick = pick;
+$('see').onclick = () => {
+  if (pending.length) showPending();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('photos').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+};
 
 $('ideas').append(...[
   ['brindis', 'El brindis'], ['pista', 'La pista de baile'], ['selfie', 'Tu mesa'],
@@ -105,6 +110,7 @@ function peek() {
 
 function refresh() {
   peek();
+  $('see').textContent = total ? `Ver ${plural(total, 'foto', 'fotos')}` : 'Ver fotos';
   $('toast').hidden = more || photos.size === 0;
   $('count').textContent = plural(total, 'foto', 'fotos');
   $('empty').hidden = total > 0 || photos.size > 0;

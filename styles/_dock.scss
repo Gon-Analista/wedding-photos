@@ -11,6 +11,14 @@
   > * { max-width: 520px; margin-inline: auto; }
 }
 
+// Ver y subir, con el mismo peso
+.dock-actions {
+  display: flex;
+  gap: 10px;
+
+  .btn { flex: 1; min-width: 0; padding-inline: 10px; font-size: 1.05rem; white-space: nowrap; }
+}
+
 .upload {
   display: flex;
 

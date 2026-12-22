@@ -28,7 +28,7 @@
   </header>
 
   <main>
-    <div class="bar">
+    <div class="bar" id="photos">
       <p id="count" role="status"></p>
       <label class="name">Tu nombre
         <input id="name" maxlength="40" autocomplete="given-name" placeholder="Opcional">
@@ -52,10 +52,13 @@
       <progress id="progress-bar" max="1" value="0"></progress>
       <button id="retry" class="link" hidden>Reintentar</button>
     </div>
+    <div class="dock-actions">
+    <button class="btn quiet" id="see">Ver fotos</button>
     <label class="btn upload" id="upload">
       <input id="files" type="file" accept="image/*" multiple>
       <span>Subir fotos</span>
     </label>
+    </div>
     <p id="closed" class="closed" hidden>La subida de fotos ya cerró. Puedes seguir viendo el álbum.</p>
   </div>
 </div>
