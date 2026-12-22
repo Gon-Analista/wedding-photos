@@ -32,11 +32,6 @@ export async function enter() {
   return key ? api('/api/enter', { method: 'POST', data: { key } }) : api('/api/me');
 }
 
-export function longDate(iso) {
-  const d = new Date(`${iso}T12:00:00`);
-  return isNaN(d) ? '' : d.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
 export async function getPhoto(id) {
   let res = await fetch(`/api/photos/${id}/photo`);
   // Con R2 directo la respuesta es la dirección firmada del archivo.

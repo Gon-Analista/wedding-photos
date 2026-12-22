@@ -1,4 +1,5 @@
-import { api, enter, retrying, longDate, getPhoto, ApiError } from './api.js';
+import { api, enter, retrying, getPhoto, ApiError } from './api.js';
+import { plaque, dateRow, envelope } from './decor.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_SIDE = 4096, THUMB_SIDE = 480, POLL = 30000;
@@ -13,8 +14,10 @@ async function start() {
   try {
     const me = await enter();
     admin = me.admin;
-    $('couple').textContent = me.couple;
-    $('date').textContent = longDate(me.date);
+    $('couple').append(plaque(me.couple));
+    $('date').append(dateRow(me.date));
+    env = envelope('', me.couple);
+    $('envelope').append(env.root);
     document.title = `Fotos de ${me.couple}`;
     $('admin-link').hidden = !admin;
     $('gate').hidden = true;
@@ -36,6 +39,8 @@ addEventListener('hashchange', () => location.reload());
 function addPhoto(p, first) {
   if (photos.has(p.id)) return;
   const li = document.createElement('li');
+  // Cada fila respeta la proporción de sus fotos; las panorámicas extremas se recortan.
+  li.style.setProperty('--r', Math.min(2.2, Math.max(0.6, p.w / p.h)).toFixed(3));
   const btn = document.createElement('button');
   const img = document.createElement('img');
   img.loading = 'lazy'; img.decoding = 'async';
@@ -55,7 +60,30 @@ function dropPhoto(id) {
   p.li.remove(); photos.delete(id);
 }
 
+let env;
+$('envelope').onclick = () => $('files').click();
+let peeking = null;
+
+// Las tres fotos más recientes se asoman del sobre.
+function peek() {
+  const top = order().slice(0, 3);
+  if (top.join() === peeking) return;
+  peeking = top.join();
+  env.slot.replaceChildren(...[0, 1, 2].map((i) => {
+    const card = document.createElement('span');
+    card.className = 'peek';
+    if (top[i]) {
+      const img = document.createElement('img');
+      img.src = photos.get(top[i]).thumb; img.alt = '';
+      card.append(img);
+    }
+    return card;
+  }));
+}
+
 function refresh() {
+  peek();
+  $('toast').hidden = more || photos.size === 0;
   $('count').textContent = plural(total, 'foto', 'fotos');
   $('empty').hidden = total > 0 || photos.size > 0;
   $('fresh').hidden = pending.length === 0;
@@ -67,6 +95,8 @@ function apply(r) {
   since = Math.max(0, r.now - 5000);
   $('upload').hidden = !r.open; $('closed').hidden = r.open;
   $('intro').hidden = !r.open;
+  $('envelope').disabled = !r.open;
+  env.label.textContent = r.open ? 'Toca para subir tus fotos' : 'Gracias por compartir';
 }
 
 async function loadMore() {

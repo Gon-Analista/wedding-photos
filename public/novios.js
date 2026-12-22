@@ -1,4 +1,5 @@
 import { api, enter, retrying, getPhoto } from './api.js';
+import { plaque, dateRow, envelope } from './decor.js';
 import { downloadZip } from './vendor/client-zip.js';
 import { renderSVG } from './vendor/uqr.js';
 
@@ -50,12 +51,13 @@ function renderSheet() {
   $('sheet').className = `sheet ${layout}`;
   $('sheet').replaceChildren(...Array.from({ length: n }, () => {
     const card = document.createElement('div'); card.className = 'card';
-    const title = document.createElement('strong'); title.textContent = 'Pásanos tus fotos';
     const qr = document.createElement('div'); qr.className = 'qr';
-    qr.innerHTML = renderSVG(info.guestUrl, { ecc: 'M', border: 2 });
-    const how = document.createElement('span'); how.textContent = 'Escanea con la cámara, sube tus fotos y mira las de todos.';
-    const who = document.createElement('span'); who.textContent = info.couple;
-    card.append(title, qr, how, who);
+    qr.innerHTML = renderSVG(info.guestUrl, { ecc: 'M', border: 3 });
+    const env = envelope('Pásanos tus fotos', info.couple);
+    env.slot.append(qr);
+    const how = document.createElement('p'); how.className = 'card-how';
+    how.textContent = 'Escanea el código con la cámara, sube tus fotos y mira las de todos.';
+    card.append(plaque(info.couple), dateRow(info.date), env.root, how);
     return card;
   }));
 }

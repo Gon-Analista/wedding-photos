@@ -15,8 +15,8 @@
   ],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "pasame-las-fotos" }],
   "vars": {
-    "COUPLE": "Ana y Luis",
-    "EVENT_DATE": "2027-06-12",
+    "COUPLE": "Constanze y Andrés",
+    "EVENT_DATE": "2027-02-26",
     // Deja de aceptar fotos antes de pasar los 10 GB gratuitos de R2
     "MAX_TOTAL_GB": "9.5",
     "R2_BUCKET": "pasame-las-fotos"
