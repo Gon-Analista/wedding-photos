@@ -2,3 +2,4 @@ node_modules/
 .wrangler/
 .dev.vars
 public/styles.css
+dist/

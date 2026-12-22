@@ -6,7 +6,8 @@
     "css": "sass --no-source-map --style=compressed styles/main.scss public/styles.css",
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
     "test": "node --test test/*.test.mjs",
-    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy"
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "deploy:inline": "node scripts/inline.mjs && wrangler deploy -c dist/wrangler.json"
   },
   "devDependencies": {
     "sass": "^2.3.0",

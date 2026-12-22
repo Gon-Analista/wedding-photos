@@ -2,7 +2,7 @@
   "rules": [
     {
       "allowed": {
-        "origins": ["https://pasame-las-fotos.TU-SUBDOMINIO.workers.dev"],
+        "origins": ["https://pasame-las-fotos.pawgress-studios.workers.dev"],
         "methods": ["GET", "PUT"],
         "headers": ["content-type"]
       },
