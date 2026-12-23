@@ -108,5 +108,5 @@ Lo que borran los novios desaparece de la pantalla en unos 15 segundos. Los mens
 - Las fotos se convierten a JPEG en el teléfono, con un máximo de 4096 px por lado. Así se resuelven las HEIC de iPhone y se elimina la ubicación GPS.
 - Cada dispositivo puede dar un corazón por foto y dejar hasta 20 mensajes.
 - Solo admite fotos, no videos.
-- Cada invitado puede borrar las suyas desde el mismo teléfono. Los novios pueden borrar cualquiera.
+- Cada invitado puede borrar las suyas desde el mismo teléfono, y se eliminan al momento. Lo que borran los novios va a la papelera del panel, donde se puede restaurar o eliminar para siempre. También pueden ocultar fotos: no las ve nadie más, pero se incluyen en la descarga.
 - Deja de aceptar fotos al llegar a 9,5 GB (`MAX_TOTAL_GB`).

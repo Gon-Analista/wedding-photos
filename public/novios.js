@@ -1,8 +1,9 @@
 import { api, enter, retrying, getPhoto } from './api.js';
 import { plaque, envelope } from './decor.js';
-import { flowers, heartIcon } from './drawings.js';
+import { flowers } from './drawings.js';
 import { wishCard } from './wishes.js';
 import { prettyQR } from './qr.js';
+import { startGallery } from './gestor.js';
 import { downloadZip } from './vendor/client-zip.js';
 
 const $ = (id) => document.getElementById(id);
@@ -25,12 +26,18 @@ async function start() {
   history.replaceState(null, '', location.pathname); // la clave no se queda en la barra
   $('panel-root').hidden = false;
   $('couple').textContent = info.couple;
-  $('stats').textContent = `${count(info.photos)}, ${size(info.bytes)} de ${size(info.maxBytes)}`;
-  $('prepare').disabled = !info.photos;
-  $('dl-text').textContent = info.photos
-    ? 'Hazlo desde una computadora. Incluye el libro de deseos. Si hay muchas fotos, se reparten en varios archivos ZIP.'
+  renderTotals(info);
+  renderOpen(); renderSheet(); loadWishes();
+  startGallery({ onTotals: renderTotals, download: downloadChosen, count });
+}
+
+function renderTotals({ counts, bytes }) {
+  const n = counts.live + counts.hidden;
+  $('stats').textContent = `${count(counts.live)} en el álbum, ${size(bytes)} de ${size(info.maxBytes)}`;
+  $('prepare').disabled = !n;
+  $('dl-text').textContent = n
+    ? 'Hazlo desde una computadora. Incluye las fotos ocultas, en su propia carpeta, y el libro de deseos. No incluye la papelera. Si hay muchas fotos, se reparten en varios archivos ZIP.'
     : 'Cuando haya fotos podrás descargarlas aquí en ZIP.';
-  renderOpen(); renderSheet(); loadTop(); loadWishes();
 }
 
 function renderOpen() {
@@ -73,28 +80,6 @@ async function copyLink(btn, link) {
 $('copy').onclick = () => copyLink($('copy'), info.guestUrl);
 // Entra con la clave de invitados: esa computadora no puede borrar ni abrir el panel.
 $('copy-screen').onclick = () => copyLink($('copy-screen'), info.guestUrl.replace('/#', '/pantalla#'));
-
-/* ---------- Favoritas ---------- */
-async function loadTop() {
-  let list;
-  try { list = (await retrying(() => api('/api/admin/top'), 3)).photos; } catch {
-    $('top-text').textContent = 'No se pudieron cargar. Recarga la página para reintentar.';
-    return;
-  }
-  if (!list.length) return;
-  $('top-text').textContent = 'Las fotos con más corazones de los invitados.';
-  $('top').hidden = false;
-  $('top').replaceChildren(...list.slice(0, 12).map((p) => {
-    const li = document.createElement('li');
-    const img = Object.assign(document.createElement('img'), { src: p.thumb, loading: 'lazy', alt: p.name ? `Foto de ${p.name}` : 'Foto' });
-    const n = document.createElement('p');
-    n.className = 'on';
-    n.innerHTML = heartIcon;
-    n.append(` ${p.likes.toLocaleString('es')}`);
-    li.append(img, n);
-    return li;
-  }));
-}
 
 /* ---------- Libro de deseos ---------- */
 let wishes = [];
@@ -177,6 +162,22 @@ function fail(e) {
 
 const safe = (s) => s.normalize('NFC').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'invitado';
 
+const photoName = (p) => `${String(p.id).padStart(5, '0')} ${safe(p.name)}.jpg`;
+
+// Descarga de las elegidas en "Administrar fotos": una suelta va en JPG, varias en ZIP
+async function downloadChosen(list, onStep) {
+  if (list.reduce((s, p) => s + p.bytes, 0) > PART) throw new Error('Son demasiadas para una sola descarga. Elige menos o usa "Descargar todo"');
+  if (list.length === 1) return saveFile(await retrying(() => getPhoto(list[0].id)), photoName(list[0]));
+  async function* files() {
+    let k = 0;
+    for (const p of list) {
+      onStep(++k);
+      yield { name: photoName(p), input: await retrying(() => getPhoto(p.id)), lastModified: new Date(p.at) };
+    }
+  }
+  saveFile(await downloadZip(files()).blob(), 'fotos-elegidas.zip');
+}
+
 function partRow(list, i, n) {
   const li = document.createElement('li');
   const label = document.createElement('span');
@@ -202,7 +203,7 @@ function partRow(list, i, n) {
           if (e.status === 404) { gone++; continue; } // borrada mientras tanto
           throw e;
         }
-        yield { name: `${String(p.id).padStart(5, '0')} ${safe(p.name)}.jpg`, input, lastModified: new Date(p.at) };
+        yield { name: (p.hidden ? 'Ocultas/' : '') + photoName(p), input, lastModified: new Date(p.at) };
       }
     }
     try {

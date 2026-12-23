@@ -18,9 +18,33 @@
   <header class="hero small">
     <h1 id="couple"></h1>
     <p class="hero-text" id="stats"></p>
-    <a class="hero-link" href="/">Ver el álbum y borrar fotos</a>
+    <a class="hero-link" href="/">Ver el álbum</a>
   </header>
   <main class="panel">
+    <section class="manage">
+      <h2>Administrar fotos</h2>
+      <div class="tabs" role="group" aria-label="Qué fotos ver">
+        <button data-state="live" aria-pressed="true">En el álbum <span></span></button>
+        <button data-state="hidden" aria-pressed="false">Ocultas <span></span></button>
+        <button data-state="trash" aria-pressed="false">Papelera <span></span></button>
+      </div>
+      <p id="g-help" class="muted"></p>
+      <div class="g-tools">
+        <input id="g-search" type="search" maxlength="40" placeholder="Buscar por nombre" aria-label="Buscar por nombre">
+        <select id="g-sort" aria-label="Orden">
+          <option value="new">Más nuevas</option>
+          <option value="likes">Más corazones</option>
+        </select>
+        <button id="g-all" class="link">Elegir todas</button>
+      </div>
+      <ul id="g-grid" class="g-grid"></ul>
+      <p id="g-status" class="muted" role="status"></p>
+      <button id="g-more" class="btn quiet" hidden>Ver más</button>
+      <div id="g-bar" class="g-bar" hidden>
+        <p id="g-bar-text" role="status"></p>
+        <div id="g-actions" class="actions"></div>
+      </div>
+    </section>
     <section>
       <h2>Descargar todo</h2>
       <p id="dl-text" class="muted"></p>
@@ -36,11 +60,6 @@
         <button id="copy-screen" class="btn quiet">Copiar enlace</button>
       </div>
       <p class="muted">Si la computadora del salón es otra, abre ahí el enlace copiado. No da acceso a este panel.</p>
-    </section>
-    <section>
-      <h2>Las favoritas</h2>
-      <p id="top-text" class="muted">Las fotos con más corazones aparecerán aquí.</p>
-      <ol id="top" class="top" hidden></ol>
     </section>
     <section>
       <h2>Libro de deseos</h2>
@@ -68,5 +87,12 @@
     </section>
   </main>
 </div>
+<dialog id="viewer" class="viewer" aria-label="Foto">
+  <img id="full" alt="">
+  <button id="prev" class="nav prev" aria-label="Foto anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="next" class="nav next" aria-label="Foto siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="viewer-top"><p id="caption"></p><button id="close" class="chip">Cerrar</button></div>
+  <div class="viewer-bottom" id="v-actions"></div>
+</dialog>
 </body>
 </html>

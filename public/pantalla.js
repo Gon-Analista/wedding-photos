@@ -70,6 +70,7 @@ async function poll() {
       apply(r);
       for (const p of r.photos) if (!photos.has(p.id)) { photos.set(p.id, p); fresh.push(p.id); }
       newest = r.photos.at(-1)?.id ?? newest;
+      r.restored.forEach((p) => photos.set(p.id, p));
       for (const id of r.deleted) {
         photos.delete(id);
         if (showing === id) skip(); // lo que borran los novios sale de la pantalla enseguida

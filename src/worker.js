@@ -5,6 +5,7 @@ const MAX_PHOTO = 15 * 1024 * 1024;
 const MAX_THUMB = 400 * 1024;
 const MAX_WISH = 400;
 const WISHES_PER_DEVICE = 20;
+const GALLERY = 48;
 const HALF_DAY = 12 * 3600 * 1000;
 const UID = /^[0-9a-f-]{36}$/;
 
@@ -121,11 +122,13 @@ async function list(env, who, url) {
     ? env.DB.prepare(`${SELECT} WHERE id > ? AND deleted_at IS NULL ORDER BY id LIMIT ?`).bind(who.device, after, PAGE)
     : env.DB.prepare(`${SELECT} WHERE id < ? AND deleted_at IS NULL ORDER BY id DESC LIMIT ?`)
         .bind(who.device, before ?? Number.MAX_SAFE_INTEGER, PAGE);
-  const [rows, ev, gone, hearts] = await env.DB.batch([
+  const [rows, ev, gone, hearts, back] = await env.DB.batch([
     q,
     env.DB.prepare('SELECT photos, uploads_open FROM event WHERE id = 1'),
     env.DB.prepare('SELECT id FROM photos WHERE deleted_at IS NOT NULL AND deleted_at >= ?').bind(since ?? now),
     env.DB.prepare('SELECT id, likes FROM photos WHERE liked_at IS NOT NULL AND liked_at >= ?').bind(since ?? now),
+    // Las que los novios volvieron a mostrar: su id es antiguo y no llegarían con `after`.
+    env.DB.prepare(`${SELECT} WHERE restored_at IS NOT NULL AND restored_at >= ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 200`).bind(who.device, since ?? now),
   ]);
   const cfg = s3(env);
   return json({
@@ -133,6 +136,7 @@ async function list(env, who, url) {
     more: rows.results.length === PAGE,
     deleted: gone.results.map((r) => r.id),
     likes: hearts.results,
+    restored: await Promise.all(back.results.map((p) => view(env, who, cfg, p))),
     total: ev.results[0].photos,
     open: !!ev.results[0].uploads_open,
     now,
@@ -195,8 +199,9 @@ async function finishUpload(req, env, who) {
   return json(await view(env, who, cfg, row));
 }
 
-async function readPhoto(env, id, kind) {
-  const p = await env.DB.prepare('SELECT uid FROM photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+async function readPhoto(env, who, id, kind) {
+  // Los novios también abren las ocultas y las de la papelera
+  const p = await env.DB.prepare(`SELECT uid FROM photos WHERE id = ? AND ${who.admin ? "state <> 'gone'" : 'deleted_at IS NULL'}`).bind(id).first();
   if (!p) throw new HttpError(404, 'Esta foto ya no está');
   const cfg = s3(env);
   if (cfg) return json({ url: await readUrl(cfg, kind, p.uid) });
@@ -216,10 +221,53 @@ async function removePhoto(env, who, id) {
   const p = await env.DB.prepare('SELECT uid, owner FROM photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
   if (!p) return json({ ok: true });
   if (!who.admin && p.owner !== who.device) throw new HttpError(403, 'Solo puedes borrar tus fotos');
-  // Primero los archivos: si fallan, la foto sigue visible y se puede reintentar.
+  if (who.admin) { await setState(env, [id], 'trash'); return json({ ok: true }); }
+  // Lo que borra un invitado se elimina de verdad. Primero los archivos: si fallan, se puede reintentar.
   await env.BUCKET.delete([objectKey('photo', p.uid), objectKey('thumb', p.uid)]);
-  await env.DB.prepare('UPDATE photos SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').bind(Date.now(), id).run();
+  await env.DB.prepare("UPDATE photos SET state = 'gone', deleted_at = ? WHERE id = ? AND deleted_at IS NULL").bind(Date.now(), id).run();
   return json({ ok: true });
+}
+
+const IDS = 'id IN (SELECT value FROM json_each(?))';
+
+async function setState(env, ids, state) {
+  const list = JSON.stringify(ids), now = Date.now();
+  if (state === 'gone') {
+    // Solo desde la papelera, y primero los archivos
+    const { results } = await env.DB.prepare(`SELECT id, uid FROM photos WHERE ${IDS} AND state = 'trash'`).bind(list).all();
+    if (results.length) await env.BUCKET.delete(results.flatMap((p) => [objectKey('photo', p.uid), objectKey('thumb', p.uid)]));
+    await env.DB.prepare(`UPDATE photos SET state = 'gone' WHERE ${IDS} AND state = 'trash'`).bind(JSON.stringify(results.map((p) => p.id))).run();
+  } else if (state === 'live') {
+    await env.DB.prepare(`UPDATE photos SET state = 'live', deleted_at = NULL, restored_at = ? WHERE ${IDS} AND state IN ('hidden', 'trash')`).bind(now, list).run();
+  } else {
+    await env.DB.prepare(`UPDATE photos SET state = ?, deleted_at = COALESCE(deleted_at, ?) WHERE ${IDS} AND state <> 'gone'`).bind(state, now, list).run();
+  }
+}
+
+async function totals(env) {
+  const [ev, states] = await env.DB.batch([
+    env.DB.prepare('SELECT bytes FROM event WHERE id = 1'),
+    env.DB.prepare("SELECT state, COUNT(*) AS n FROM photos WHERE state IN ('live', 'hidden', 'trash') GROUP BY state"),
+  ]);
+  return { bytes: ev.results[0].bytes, counts: { live: 0, hidden: 0, trash: 0, ...Object.fromEntries(states.results.map((x) => [x.state, x.n])) } };
+}
+
+// Fotos del panel: por estado, con búsqueda por nombre y orden por fecha o corazones
+async function gallery(env, url) {
+  const state = url.searchParams.get('state') || 'live';
+  if (!['live', 'hidden', 'trash'].includes(state)) throw new HttpError(400, 'Petición no válida');
+  const order = url.searchParams.get('sort') === 'likes' ? 'likes DESC, id DESC' : 'id DESC';
+  const like = `%${clean(url.searchParams.get('q'), 40).replace(/[\\%_]/g, '\\$&')}%`;
+  const { results } = await env.DB.prepare(
+    `SELECT id, uid, name, width AS w, height AS h, bytes, likes, created_at AS at FROM photos
+     WHERE state = ? AND name LIKE ? ESCAPE '\\' ORDER BY ${order} LIMIT ? OFFSET ?`,
+  ).bind(state, like, GALLERY, intParam(url, 'offset') ?? 0).all();
+  const cfg = s3(env);
+  return json({
+    photos: await Promise.all(results.map(async ({ uid, ...p }) => ({ ...p, thumb: cfg ? await readUrl(cfg, 'thumb', uid) : `/api/photos/${p.id}/thumb` }))),
+    more: results.length === GALLERY,
+    ...await totals(env),
+  });
 }
 
 async function likePhoto(env, who, id, on) {
@@ -268,10 +316,10 @@ async function removeWish(env, who, id) {
 
 async function adminRoute(req, env, path, url) {
   if (path === '/api/admin' && req.method === 'GET') {
-    const ev = await eventRow(env);
+    const [ev, sums] = await Promise.all([eventRow(env), totals(env)]);
     return json({
-      couple: env.COUPLE,
-      photos: ev.photos, bytes: ev.bytes, open: !!ev.uploads_open,
+      ...sums,
+      couple: env.COUPLE, open: !!ev.uploads_open,
       maxBytes: Number(env.MAX_TOTAL_GB) * 1e9,
       guestUrl: guestUrl(env, url),
     });
@@ -283,16 +331,17 @@ async function adminRoute(req, env, path, url) {
   }
   if (path === '/api/admin/photos' && req.method === 'GET') {
     const { results } = await env.DB.prepare(
-      'SELECT id, name, bytes, created_at AS at FROM photos WHERE id > ? AND deleted_at IS NULL ORDER BY id LIMIT 1000',
+      "SELECT id, name, bytes, created_at AS at, state = 'hidden' AS hidden FROM photos WHERE id > ? AND state IN ('live', 'hidden') ORDER BY id LIMIT 1000",
     ).bind(intParam(url, 'after') ?? 0).all();
     return json({ photos: results, more: results.length === 1000 });
   }
-  if (path === '/api/admin/top' && req.method === 'GET') {
-    const { results } = await env.DB.prepare(
-      'SELECT id, uid, name, bytes, likes, created_at AS at FROM photos WHERE likes > 0 AND deleted_at IS NULL ORDER BY likes DESC, id LIMIT 30',
-    ).all();
-    const cfg = s3(env);
-    return json({ photos: await Promise.all(results.map(async ({ uid, ...p }) => ({ ...p, thumb: cfg ? await readUrl(cfg, 'thumb', uid) : `/api/photos/${p.id}/thumb` }))) });
+  if (path === '/api/admin/gallery' && req.method === 'GET') return gallery(env, url);
+  if (path === '/api/admin/photos' && req.method === 'PUT') {
+    const { ids, state } = await body(req);
+    if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every((n) => inRange(n, Number.MAX_SAFE_INTEGER))
+      || !['live', 'hidden', 'trash', 'gone'].includes(state)) throw new HttpError(400, 'Petición no válida');
+    await setState(env, ids, state);
+    return json(await totals(env));
   }
   throw new HttpError(404, 'No existe');
 }
@@ -313,7 +362,7 @@ async function route(req, env) {
   let match = path.match(/^\/api\/uploads\/([0-9a-f-]{36})\/(photo|thumb)$/);
   if (match && m === 'PUT') return proxyUpload(req, env, match[1], match[2]);
   match = path.match(/^\/api\/photos\/(\d{1,15})(?:\/(photo|thumb))?$/);
-  if (match && match[2] && m === 'GET') return readPhoto(env, Number(match[1]), match[2]);
+  if (match && match[2] && m === 'GET') return readPhoto(env, who, Number(match[1]), match[2]);
   if (match && !match[2] && m === 'DELETE') return removePhoto(env, who, Number(match[1]));
 
   match = path.match(/^\/api\/photos\/(\d{1,15})\/like$/);

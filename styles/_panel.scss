@@ -7,6 +7,7 @@
 
   section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: 14px;
     padding: 28px 0;
@@ -37,18 +38,131 @@
   li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 }
 
-.top {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 12px;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.panel .wishes { width: 100%; max-height: 460px; overflow-y: auto; &:empty { display: none; } }
 
-  img { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: contain; background: $line; }
-  p { display: flex; align-items: center; justify-content: center; gap: 6px; padding-top: 6px; font-weight: 600; }
-  .heart { stroke: $red; }
+// Administrar fotos
+.tabs {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  button {
+    min-height: 44px;
+    flex: 1 1 auto;
+    padding: 0 8px;
+    border: 1.5px solid $sand;
+    border-radius: 22px;
+    background: #fff;
+    font-weight: 600;
+    font-size: .9rem;
+    cursor: pointer;
+    @include wide { flex: none; padding-inline: 18px; font-size: 1rem; }
+
+    span { margin-left: 4px; color: $soft; font-weight: 400; }
+    &[aria-pressed='true'] { border-color: $olive-dark; background: $olive-dark; color: #fff; span { color: #fff; } }
+  }
 }
 
-.panel .wishes { width: 100%; max-height: 460px; overflow-y: auto; &:empty { display: none; } }
+.g-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+
+  input, select {
+    min-height: 46px;
+    padding: 0 16px;
+    border: 1.5px solid $sand;
+    border-radius: 23px;
+    background: #fff;
+    color: $ink;
+    font: inherit;
+  }
+  input { flex: 1 1 190px; min-width: 0; &::placeholder { color: $soft; } }
+  select { flex: 0 1 auto; min-width: 0; }
+  .link { margin-left: auto; }
+}
+
+.g-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px 8px;
+  width: 100%;
+  &:empty { display: none; }
+
+  @include wide { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 12px; }
+
+  li { @include tinted; position: relative; min-width: 0; }
+
+  button {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: var(--bg);
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .2s $ease-out; }
+  .chosen button { box-shadow: 0 0 0 3px $red; }
+  .chosen img { scale: .9; border-radius: 8px; }
+
+  // Zona de toque de 48 px alrededor del círculo
+  label { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 48px; height: 48px; cursor: pointer; }
+
+  input {
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    border: 2.5px solid #fff;
+    border-radius: 50%;
+    background: rgba($night, .35);
+    box-shadow: 0 1px 5px rgba($night, .5);
+    cursor: pointer;
+
+    &:checked { background: $red url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.500l4 4 8-9'/%3E%3C/svg%3E"); }
+  }
+
+  p { display: flex; justify-content: space-between; gap: 6px; padding-top: 5px; font-size: .85rem; line-height: 1.3; }
+  p > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  p > .on { display: flex; align-items: center; gap: 3px; flex: none; }
+  .heart { width: 15px; height: 15px; stroke: $red; }
+}
+
+// Barra de acciones: acompaña mientras se recorre la cuadrícula
+.g-bar {
+  position: sticky;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 24px;
+  background: $night;
+  color: #fff;
+  box-shadow: 0 6px 22px rgba($night, .35);
+
+  // En el teléfono: texto y Cancelar arriba, acciones abajo. En pantalla ancha, todo en una fila.
+  .actions { display: contents; }
+  p { flex: 1 1 55%; font-weight: 600; }
+  .chip { order: 2; padding-inline: 14px; }
+  .chip.plain { order: 1; background: none; }
+
+  @include wide {
+    flex-wrap: nowrap;
+    p { flex-basis: auto; }
+    .chip { padding-inline: 20px; }
+    .chip.plain { order: 3; }
+  }
+  :focus-visible { outline-color: #fff; }
+}

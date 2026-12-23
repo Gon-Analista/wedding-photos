@@ -93,7 +93,7 @@ test('panel: solo novios, cerrar subida y paginación', async () => {
   assert.equal(one.photos.length, 40); assert.equal(one.more, true);
   assert.equal(two.photos.length, 3); assert.equal(two.more, false);
   const info = await (await novios.req('/api/admin')).json();
-  assert.equal(info.photos, 43); assert.equal(info.bytes, 43 * 2000);
+  assert.equal(info.counts.live, 43); assert.equal(info.bytes, (43 + info.counts.trash) * 2000); // la papelera sigue ocupando
   assert.equal(info.guestUrl, `${BASE}/#g-key`);
   assert.equal((await (await novios.req('/api/admin/photos')).json()).photos.length, 43);
 
@@ -113,14 +113,14 @@ test('corazones: uno por persona, se quitan y llegan a los demás', async () => 
   assert.deepEqual(await like(eva, 'PUT'), { likes: 2, liked: true });
   const seen = await eva.list(`?after=${p.id}&since=${now}`);
   assert.deepEqual(seen.likes, [{ id: p.id, likes: 2 }]);
-  assert.equal((await (await novios.req('/api/admin/top')).json()).photos[0].id, p.id);
+  assert.equal((await (await novios.req('/api/admin/gallery?sort=likes')).json()).photos[0].id, p.id);
   assert.deepEqual(await like(leo, 'DELETE'), { likes: 1, liked: false });
   assert.deepEqual(await like(leo, 'DELETE'), { likes: 1, liked: false });
   const mine = (await eva.list()).photos.find((x) => x.id === p.id), his = (await leo.list()).photos.find((x) => x.id === p.id);
   assert.deepEqual([mine.liked, his.liked, his.likes], [true, false, 1]);
   await eva.req(`/api/photos/${p.id}`, { method: 'DELETE' });
   assert.equal((await leo.req(`/api/photos/${p.id}/like`, { method: 'PUT' })).status, 404);
-  assert.equal((await leo.req('/api/admin/top')).status, 403);
+  assert.equal((await leo.req('/api/admin/gallery')).status, 403);
 });
 
 test('libro de deseos: escribir, leer y borrar', async () => {
@@ -140,4 +140,48 @@ test('libro de deseos: escribir, leer y borrar', async () => {
   for (let i = 0; i < 20; i++) assert.equal((await post(leo, { text: `m${i}` })).status, 200);
   assert.equal((await post(leo, { text: 'otro' })).status, 429);
   assert.equal((await new Client().req('/api/wishes')).status, 401);
+});
+
+test('panel: ocultar, papelera, restaurar y eliminar para siempre', async () => {
+  const eva = await new Client().enter('g-key'), novios = await new Client().enter('a-key');
+  const zoe = 'Zoe 100%_a';
+  const [a, b, c] = [await eva.upload(zoe), await eva.upload(zoe), await eva.upload('Zoe 100xxa')];
+  const start = await eva.list();
+  const set = async (ids, state) => { const r = await novios.req('/api/admin/photos', { method: 'PUT', data: { ids, state } }); assert.equal(r.status, 200); return r.json(); };
+  const gallery = async (q) => (await novios.req(`/api/admin/gallery?${q}`)).json();
+  const base = await gallery('state=live');
+  const read = async (who, p) => (await who.req(`/api/photos/${p.id}/photo`)).status;
+
+  // La búsqueda trata % y _ como texto
+  assert.deepEqual((await gallery(`q=${encodeURIComponent('100%_')}`)).photos.map((x) => x.id), [b.id, a.id]);
+
+  let t = await set([a.id], 'hidden');
+  t = await set([b.id], 'trash');
+  assert.deepEqual([t.counts.live, t.counts.hidden, t.counts.trash, t.bytes], [base.counts.live - 2, base.counts.hidden + 1, base.counts.trash + 1, base.bytes]);
+  let seen = await eva.list(`?after=${c.id}&since=${start.now}`);
+  assert.deepEqual([seen.deleted.sort((x, y) => x - y), seen.total], [[a.id, b.id], start.total - 2]);
+  assert.deepEqual([await read(eva, a), await read(novios, a), await read(novios, b)], [404, 200, 200]);
+  const zip = (await (await novios.req(`/api/admin/photos?after=${a.id - 1}`)).json()).photos;
+  assert.deepEqual(zip.map((x) => [x.id, !!x.hidden]), [[a.id, true], [c.id, false]]);
+
+  // Restaurar la devuelve a quien ya tenía el álbum abierto
+  t = await set([a.id, b.id], 'live');
+  assert.deepEqual([t.counts.live, t.bytes], [base.counts.live, base.bytes]);
+  seen = await eva.list(`?after=${c.id}&since=${start.now}`);
+  assert.deepEqual([seen.deleted, seen.restored.map((x) => x.id), seen.total], [[], [b.id, a.id], start.total]);
+
+  // Para siempre: solo desde la papelera, y libera espacio
+  t = await set([a.id], 'gone');
+  assert.equal(t.counts.live, base.counts.live);
+  assert.equal(await read(eva, a), 200);
+  await novios.req(`/api/photos/${a.id}`, { method: 'DELETE' }); // desde el álbum también va a la papelera
+  assert.equal(await read(novios, a), 200);
+  t = await set([a.id], 'gone');
+  assert.deepEqual([t.counts.live, t.bytes], [base.counts.live - 1, base.bytes - 2000]);
+  assert.equal(await read(novios, a), 404);
+  t = await set([a.id], 'live');
+  assert.equal(t.counts.live, base.counts.live - 1);
+
+  assert.equal((await eva.req('/api/admin/photos', { method: 'PUT', data: { ids: [c.id], state: 'trash' } })).status, 403);
+  for (const data of [{ ids: [], state: 'trash' }, { ids: ['1'], state: 'trash' }, { ids: [1], state: 'x' }]) assert.equal((await novios.req('/api/admin/photos', { method: 'PUT', data })).status, 400);
 });

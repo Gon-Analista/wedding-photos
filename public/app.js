@@ -77,7 +77,11 @@ function addPhoto(p, first) {
   li.append(btn, heart);
   photos.set(p.id, { ...p, li, heart });
   paintLike(p.id);
-  first ? $('grid').prepend(li) : $('grid').append(li);
+  // Siempre en su lugar por id: dos subidas a la vez pueden terminar en otro orden.
+  li.photoId = p.id;
+  let at = first ? $('grid').firstElementChild : null;
+  while (at && at.photoId > p.id) at = at.nextElementSibling;
+  $('grid').insertBefore(li, at);
   reveal(li);
 }
 
@@ -117,6 +121,12 @@ async function toggleLike(id) {
 }
 $('like').innerHTML = `${heartIcon}<span></span>`;
 $('like').onclick = () => toggleLike(current);
+
+// Foto que los novios volvieron a mostrar: entra en su sitio, salvo que toque más abajo de lo ya cargado
+function putBack(p) {
+  if (photos.has(p.id) || p.id > newest || (more && p.id < oldest)) return;
+  addPhoto(p, true);
+}
 
 let env;
 const pick = () => $('files').click();
@@ -273,6 +283,7 @@ async function poll() {
       r = await api(`/api/photos?after=${newest}&since=${since}`);
       apply(r);
       r.deleted.forEach(dropPhoto);
+      r.restored.forEach(putBack);
       for (const { id, likes } of r.likes) {
         const p = photos.get(id) || pending.find((x) => x.id === id);
         if (!p || p.liking) continue;
