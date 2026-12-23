@@ -3,7 +3,7 @@ import { plaque, envelope } from './decor.js';
 import { drawings, flowers, heartIcon } from './drawings.js';
 import { startLoader } from './loader.js';
 import { wishCard } from './wishes.js';
-import { intro, reveal, celebrate, zoomIn, beat } from './motion.js';
+import { intro, reveal, celebrate, zoomIn, beat, nudge } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_SIDE = 4096, THUMB_SIDE = 480, POLL = 30000;
@@ -172,6 +172,23 @@ $('files').addEventListener('click', () => { mission = null; });
 paintMissions();
 [...$('missions-list').children].forEach(reveal);
 
+// Flechas y difuminado: solo del lado donde quedan retos por ver
+const strip = $('missions-list');
+function paintStrip() {
+  const rest = strip.scrollWidth - strip.clientWidth;
+  const left = strip.scrollLeft > 8, right = strip.scrollLeft < rest - 8;
+  $('missions-prev').hidden = !left;
+  $('missions-next').hidden = !right;
+  strip.classList.toggle('more-left', left);
+  strip.classList.toggle('more-right', right);
+}
+const slide = (d) => strip.scrollBy({ left: d * strip.clientWidth * 0.75, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+$('missions-prev').onclick = () => slide(-1);
+$('missions-next').onclick = () => slide(1);
+strip.addEventListener('scroll', paintStrip, { passive: true });
+new ResizeObserver(paintStrip).observe(strip);
+nudge(strip);
+
 // Las tres fotos más recientes se asoman del sobre; si faltan, las reemplaza un dibujo.
 let peeking = null;
 function peek() {
@@ -200,6 +217,7 @@ function refresh() {
   $('count').textContent = plural(total, 'foto', 'fotos');
   $('empty').hidden = total > 0 || photos.size > 0;
   $('missions').classList.toggle('strip', total > 0);
+  paintStrip();
   $('fresh').hidden = pending.length === 0;
   $('fresh').textContent = plural(pending.length, 'foto nueva', 'fotos nuevas');
 }

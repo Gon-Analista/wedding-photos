@@ -107,3 +107,19 @@ export function beat(el) {
   if (calm) return;
   animate(el, { scale: [1, 1.12, 1], duration: 420, ease: 'inOut(2)' });
 }
+
+// La primera vez que se ve una tira deslizable, se asoma lo que sigue y vuelve
+export function nudge(strip) {
+  if (calm) return;
+  const io = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting || strip.scrollWidth - strip.clientWidth < 40) return;
+    io.disconnect();
+    if (strip.scrollLeft > 0) return;
+    strip.style.scrollSnapType = 'none';
+    const back = () => { strip.style.scrollSnapType = ''; };
+    const move = animate(strip, { scrollLeft: [0, 90, 0], duration: 1500, delay: 900, ease: 'inOut(3)', onComplete: back });
+    // Si la persona la toca, manda ella
+    for (const t of ['pointerdown', 'wheel', 'touchstart']) strip.parentElement.addEventListener(t, () => { move.pause(); back(); }, { once: true, passive: true });
+  }, { threshold: 0.7 });
+  io.observe(strip);
+}

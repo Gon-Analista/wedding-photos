@@ -221,7 +221,7 @@
     &:active { scale: .97; }
   }
 
-  .mission-text { @include script(1.75rem, .95); margin-top: 10px; text-wrap: balance; }
+  .mission-text { margin-top: 10px; font: 400 1.12rem/1.25 $caps; text-wrap: balance; }
 
   // Sello de lacre con un visto al cumplirlo
   li::after {
@@ -255,7 +255,40 @@
     > :first-child { margin-left: auto; }
     > :last-child { margin-right: auto; }
   }
+  // El borde se desvanece donde hay más por ver
+  &.strip ul {
+    --l: 0px;
+    --r-fade: 0px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r-fade)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r-fade)), transparent);
+    &.more-left { --l: 64px; }
+    &.more-right { --r-fade: 64px; }
+  }
+  &:not(.strip) .slide-btn { display: none; }
   &.strip li { flex: none; width: 146px; scroll-snap-align: start; }
+}
+
+.missions-row { position: relative; }
+
+.missions .slide-btn {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  padding: 0;
+  border-radius: 50%;
+  background: $red;
+  box-shadow: 0 3px 12px rgba($night, .3);
+  &::after { content: none; }
+
+  &.prev { left: 10px; }
+  &.next { right: 10px; }
+
+  svg { width: 24px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 }
 
 @keyframes spin { to { rotate: 1turn; } }
