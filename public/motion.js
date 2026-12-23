@@ -46,6 +46,7 @@ export function intro() {
     .add(svg.createDrawable($$('.bow path', hero)), { draw: ['0 0', '0 1'], duration: 800, delay: stagger(130), ease: 'inOut(2)' }, 450)
     .add($$('.plaque .letter', hero), { opacity: [0, 1], translateY: ['.5em', 0], rotate: [-14, 0], duration: 550, delay: stagger(45), ease: 'outBack(2)' }, 600)
     .add(blooms, { scale: [0, 1], rotate: [-70, 0], duration: 900, delay: stagger(70), ease: 'outBack(1.5)' }, 900)
+    .add('.hello', { opacity: [0, 1], scale: [0.7, 1], duration: 600, ease: 'outBack(1.8)' }, 1000)
     .add('.hero-text', { opacity: [0, 1], translateY: [10, 0], duration: 500 }, 1100)
     .add('.envelope-btn', { opacity: [0, 1], translateY: [40, 0], duration: 700 }, 300)
     .add('.env-wax, .env-seal', { scale: [1, 1.14, 1], duration: 420, ease: 'inOut(2)' }, 1100)
@@ -103,6 +104,18 @@ export function shower(root, all) {
       fire({ ...common, particleCount: 36, angle: 120, spread: 65, startVelocity: 52, gravity: 0.8, origin: { x: 1, y: 0.8 } });
     }, i * 550);
   }
+}
+
+// Escribe un texto letra por letra, sin partir palabras
+export function write(el, text) {
+  if (calm) { el.textContent = text; return; }
+  el.setAttribute('aria-label', text);
+  el.replaceChildren(...text.split(' ').flatMap((w, i) => {
+    const word = Object.assign(document.createElement('span'), { className: 'word', ariaHidden: 'true' });
+    word.append(...[...w].map((c) => Object.assign(document.createElement('i'), { textContent: c })));
+    return i ? [' ', word] : [word];
+  }));
+  animate($$('.word i', el), { opacity: [0, 1], translateY: ['.45em', 0], rotate: [-16, 0], duration: 460, delay: stagger(38), ease: 'outBack(2)' });
 }
 
 // La foto crece desde su lugar en la cuadrícula

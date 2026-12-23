@@ -6,7 +6,7 @@ import { missionText } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
 const HELP = {
-  live: 'Toca una foto para verla en grande. Desliza para pasar la página.',
+  live: 'Toca una foto para verla en grande.',
   hidden: 'Solo las ven ustedes. No salen en el álbum ni en la pantalla, pero sí se incluyen en la descarga.',
   trash: 'Puedes restaurarlas hasta que las elimines para siempre. Mientras tanto siguen ocupando espacio.',
 };
@@ -35,7 +35,11 @@ export function startGallery({ onTotals, onChange, download, count }) {
   const view = $('g-view');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let zoom = 0, spread = 1, per = 20;
-  try { zoom = Math.min(SIZES.length - 1, Math.max(0, Number(localStorage.getItem('zoom')) || 0)); } catch {}
+  let auto = true; // mientras nadie toque + o −, pocas fotos se muestran más grandes
+  try {
+    const saved = localStorage.getItem('album-zoom');
+    if (saved !== null) { auto = false; zoom = Math.min(SIZES.length - 1, Math.max(0, Number(saved) || 0)); }
+  } catch {}
 
   const pageWidth = () => view.clientWidth / spread;
   const pageNow = () => Math.round(view.scrollLeft / (pageWidth() || 1));
@@ -50,6 +54,10 @@ export function startGallery({ onTotals, onChange, download, count }) {
   // Reparte las fotos en páginas. Reutiliza las que hay para no perder el lugar al quitar o agregar.
   function layout() {
     const wide = view.clientWidth >= 640;
+    const fits = (z) => { const [c, r] = SIZES[z][wide ? 1 : 0]; return !more && photos.size <= c * r; };
+    if (auto) zoom = fits(2) ? 2 : fits(1) ? 1 : 0;
+    $('g-less').disabled = zoom === 0;
+    $('g-plus').disabled = zoom === SIZES.length - 1;
     const [cols, rows] = SIZES[zoom][wide ? 1 : 0];
     spread = wide ? 2 : 1;
     per = cols * rows;
@@ -69,7 +77,8 @@ export function startGallery({ onTotals, onChange, download, count }) {
     [...view.children].forEach((page, k) => {
       const blank = !page.firstElementChild.children.length;
       page.classList.toggle('blank', blank);
-      if (blank !== !!page.querySelector('.flowers')) blank ? page.insertAdjacentHTML('beforeend', flowers) : page.querySelector('.flowers').remove();
+      if (blank !== !!page.querySelector('.blank-art')) blank ? page.insertAdjacentHTML('beforeend', `<div class="blank-art">${flowers}<p></p></div>`) : page.querySelector('.blank-art').remove();
+      if (blank) page.querySelector('.blank-art p').textContent = state === 'live' && !filter ? 'Aquí van las próximas fotos' : '';
       page.children[1].textContent = blank ? '' : k + 1;
     });
     paintNav();
@@ -81,7 +90,8 @@ export function startGallery({ onTotals, onChange, download, count }) {
     const known = !more ? photos.size : filter || $('g-search').value.trim() ? 0 : counts?.[state] ?? 0;
     const pages = Math.ceil(known / per);
     const from = at + 1, to = Math.min(at + spread, pages || at + spread);
-    $('g-nav').hidden = pages === 1 && !more;
+    $('g-nav').hidden = !more && view.children.length <= spread;
+    $('g-help').textContent = HELP[state] + (state === 'live' && !$('g-nav').hidden ? ' Desliza para pasar la página.' : '');
     $('g-page').textContent = `${to > from ? `Páginas ${from} y ${to}` : `Página ${from}`}${pages ? ` de ${pages}` : ''}`;
     $('g-prev').disabled = at <= 0;
     $('g-next').disabled = at >= last && !more;
@@ -105,10 +115,8 @@ export function startGallery({ onTotals, onChange, download, count }) {
   new ResizeObserver(() => { if (view.clientWidth !== width) { width = view.clientWidth; relayout(); } }).observe(view);
 
   function setZoom(z) {
-    zoom = z;
-    try { localStorage.setItem('zoom', z); } catch {}
-    $('g-less').disabled = z === 0;
-    $('g-plus').disabled = z === SIZES.length - 1;
+    zoom = z; auto = false;
+    try { localStorage.setItem('album-zoom', z); } catch {}
     relayout();
   }
   $('g-less').onclick = () => setZoom(zoom - 1);
@@ -384,7 +392,6 @@ export function startGallery({ onTotals, onChange, download, count }) {
   });
 
   $('g-help').textContent = HELP.live;
-  setZoom(zoom);
   load(true);
 
   return {

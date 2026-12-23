@@ -3,6 +3,7 @@
 import { animate, stagger } from './vendor/anime.js';
 import { bigGerbera } from './drawings.js';
 import { wait } from './api.js';
+import { nameCard } from './namecard.js';
 
 const PHRASES = ['Enfriando las copas…', 'Puliendo la pista de baile…', 'Reservándote un lugar…'];
 const TIME = 3300;
@@ -32,32 +33,13 @@ export function startLoader(root) {
     root.addEventListener('click', done, { once: true });
     addEventListener('keydown', done, { once: true });
   });
-  // Con la flor ya abierta, pregunta el nombre. Devuelve lo que escriba, o '' si prefiere no decirlo.
+  // Con la flor ya abierta, pregunta el nombre. No se entra sin escribirlo.
   function ask() {
     over = true;
-    const form = root.querySelector('.loader-form'), input = form.querySelector('input');
     root.classList.add('asking');
-    say('¿Cómo te llamas?');
-    form.hidden = false;
-    if (!calm) animate(form, { opacity: [0, 1], translateY: [24, 0], duration: 500, ease: 'out(3)' });
-    if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true }); // en el teléfono taparía todo con el teclado
-    return new Promise((done) => {
-      const finish = async (name) => {
-        input.blur();
-        form.inert = true;
-        if (name) {
-          say(`¡Hola, ${name}!`);
-          animate(form, { opacity: 0, duration: 200 });
-          await wait(1100);
-        }
-        done(name);
-      };
-      form.onsubmit = (e) => {
-        e.preventDefault();
-        const name = input.value.trim();
-        if (name) finish(name); else input.focus();
-      };
-      form.querySelector('.link').onclick = () => finish('');
+    return nameCard(root.querySelector('.loader-middle'), flower, {
+      title: '¿Cómo te llamas?', hint: 'Así los novios sabrán de quién es cada foto.', action: 'Entrar',
+      hello: (name) => `¡Hola, ${name}!`,
     });
   }
 
@@ -68,11 +50,11 @@ export function startLoader(root) {
     // Los pétalos salen volando y dos capas se abren en círculo
     open() {
       over = true;
-      const form = root.querySelector('.loader-form');
-      if (!form.hidden) animate(form, { opacity: 0, duration: 200 });
       root.style.pointerEvents = 'none';
       if (calm) { animate(root, { opacity: 0, duration: 500, ease: 'linear', onComplete: () => root.remove() }); return; }
       const reach = Math.hypot(innerWidth, innerHeight) / 2 + 60;
+      const card = root.querySelector('.name-card');
+      if (card) animate(card, { opacity: 0, scale: 0.85, translateY: 30, duration: 320, ease: 'in(2)' });
       animate(text, { opacity: 0, duration: 250 });
       animate(root.querySelector('.loader-skip'), { opacity: 0, duration: 200 });
       animate(flower.querySelectorAll('.petal-fly'), { translateY: -reach / 1.6, opacity: [1, 1, 0], duration: 950, delay: stagger(6, { from: 'center' }), ease: 'in(2)' });

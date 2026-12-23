@@ -92,7 +92,7 @@ Sin este paso todo funciona, pero cada miniatura gasta una de las 100.000 petici
 
 ## Nombres y retos
 
-Al entrar por primera vez se pregunta el nombre, que queda guardado para ese teléfono y aparece en sus fotos. Se puede omitir o corregir después. Los retos están en `public/missions.js`; se dan por cumplidos al subir una foto desde su tarjeta, sin comprobar el contenido.
+Al entrar por primera vez se pregunta el nombre, que queda guardado para ese teléfono y aparece en sus fotos. Hay que escribirlo para entrar y se cambia tocando el saludo de la portada. Los retos están en `public/missions.js`; se dan por cumplidos al subir una foto desde su tarjeta, sin comprobar el contenido.
 
 En el panel, los novios ven los invitados con sus fotos y retos, quiénes completaron los ocho y las fotos de cada reto.
 

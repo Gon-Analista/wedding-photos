@@ -215,6 +215,7 @@ async function finishUpload(req, env, who) {
 async function rename(req, env, who) {
   if (!who.device) throw new HttpError(401, 'Escanea el código QR para entrar');
   const name = oneLine((await body(req)).name);
+  if (!/\p{L}/u.test(name)) throw new HttpError(400, 'Escribe tu nombre');
   await env.DB.batch([
     env.DB.prepare('INSERT INTO guests (device, name, created_at) VALUES (?, ?, ?) ON CONFLICT (device) DO UPDATE SET name = excluded.name').bind(who.device, name, Date.now()),
     env.DB.prepare('UPDATE photos SET name = ? WHERE owner = ? AND name <> ?').bind(name, who.device, name),

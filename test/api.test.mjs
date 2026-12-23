@@ -193,6 +193,8 @@ test('invitados: nombre, retos y filtros del panel', async () => {
   const put = (name) => ana.req('/api/me', { method: 'PUT', data: { name } });
   assert.deepEqual(await (await put('  Ana\nMaría  ')).json(), { name: 'Ana María' });
   assert.equal((await me(ana)).name, 'Ana María');
+  assert.equal((await put(' . ')).status, 400); // sin nombre no se guarda
+  assert.equal((await me(ana)).name, 'Ana María');
 
   const a = await ana.upload('Ana María', 'beso'), b = await ana.upload('Ana María', 'beso'), c = await ana.upload('Ana María', 'inventado');
   await ana.upload('Ana María', 'ramo');

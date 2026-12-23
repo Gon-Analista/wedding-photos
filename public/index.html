@@ -17,12 +17,6 @@
   <div class="loader-middle">
     <div class="loader-flower"></div>
     <p class="loader-text" role="status"></p>
-    <form class="loader-form" hidden>
-      <input maxlength="40" autocomplete="given-name" aria-label="Tu nombre" placeholder="Tu nombre" enterkeyhint="go">
-      <button class="btn">Entrar</button>
-      <p>Así los novios sabrán de quién es cada foto.</p>
-      <button type="button" class="link">Prefiero no decirlo</button>
-    </form>
   </div>
   <p class="loader-skip">Toca para entrar</p>
 </div>
@@ -36,6 +30,7 @@
   <header class="hero">
     <div class="hero-words">
       <h1 id="couple"></h1>
+      <button id="hello" class="hello"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19 4 20zM14 6.500l3.500 3.500"/></svg></button>
       <p class="hero-text" id="intro">Sube tus fotos y mira las de todos.</p>
       <a id="admin-link" class="hero-link" href="/novios" hidden>Panel de los novios</a>
     </div>
@@ -66,9 +61,6 @@
     </div>
     <div class="bar" id="photos">
       <p id="count" role="status"></p>
-      <label class="name">Tu nombre
-        <input id="name" maxlength="40" autocomplete="given-name" placeholder="Opcional">
-      </label>
     </div>
     <button id="fresh" class="fresh" hidden></button>
     <ul id="grid" class="grid"></ul>
@@ -113,8 +105,8 @@
     <form id="wish-form" class="wish-form">
       <label for="wish-text">Tu mensaje para los novios</label>
       <textarea id="wish-text" maxlength="400" rows="4" required placeholder="Que nunca les falte…"></textarea>
-      <label for="wish-name">Tu nombre</label>
-      <input id="wish-name" maxlength="40" autocomplete="given-name" placeholder="Opcional">
+      <label for="wish-name">De parte de</label>
+      <input id="wish-name" maxlength="40" autocomplete="name">
       <p class="hint">Lo verán todos los invitados y puede salir en la pantalla de la fiesta.</p>
       <button id="wish-send" class="btn">Enviar</button>
     </form>

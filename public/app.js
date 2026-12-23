@@ -7,7 +7,8 @@ import { MISSIONS, missionText } from './missions.js';
 import { triumph } from './triumph.js';
 import { wakeAudio } from './sound.js';
 import { wishCard } from './wishes.js';
-import { intro, reveal, celebrate, zoomIn, beat, nudge } from './motion.js';
+import { rename } from './namecard.js';
+import { intro, reveal, celebrate, zoomIn, beat, nudge, write } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_SIDE = 4096, THUMB_SIDE = 480, POLL = 30000;
@@ -60,15 +61,28 @@ async function start() {
     $('gate').hidden = false;
   }
 }
-// Nombre de este dispositivo: se pregunta una sola vez y queda guardado también en el álbum
+// Nombre de este dispositivo: se pregunta una sola vez, hay que ponerlo para entrar y queda guardado en el álbum
+let myName = '';
 async function meet(me) {
-  let name = store.get();
-  if (name === null && me.name !== null) name = me.name;
-  if (name === null && !admin) name = await loader.ask();
-  store.set(name ?? '');
-  $('name').value = $('wish-name').value = name ?? '';
-  if (!admin && name !== me.name) saveName(name);
+  setName(store.get() || me.name || await loader.ask());
+  if (myName !== me.name) saveName(myName);
 }
+function setName(name) {
+  if ($('wish-name').value === myName) $('wish-name').value = name;
+  myName = name;
+  store.set(name);
+  $('hello').firstElementChild.textContent = `Hola, ${name}`;
+  $('hello').setAttribute('aria-label', `Hola, ${name}. Cambiar tu nombre`);
+}
+$('hello').onclick = async () => {
+  const name = await rename(myName);
+  if (!name || name === myName) return;
+  setName(name);
+  saveName(name);
+  for (const p of photos.values()) if (p.mine) { p.name = name; p.li.querySelector('img').alt = `Foto de ${name}`; }
+  write($('hello').firstElementChild, `Hola, ${name}`);
+  beat($('hello'));
+};
 // Si falla la conexión no molesta: se reintenta en la próxima visita, y cada foto lleva su nombre.
 const saveName = (name) => retrying(() => api('/api/me', { method: 'PUT', data: { name } })).catch(() => {});
 
@@ -176,7 +190,7 @@ function completeMission(key) {
   doneMissions.add(key);
   try { localStorage.setItem('missions', JSON.stringify([...doneMissions])); } catch {}
   paintMissions();
-  triumph(key, new Set(doneMissions), $('name').value.trim());
+  triumph(key, new Set(doneMissions), myName);
 }
 
 $('missions-list').append(...MISSIONS.map(([key, text]) => {
@@ -315,14 +329,6 @@ setInterval(poll, POLL);
 document.addEventListener('visibilitychange', poll);
 
 /* ---------- Subida ---------- */
-$('name').onchange = () => {
-  const name = $('name').value.trim();
-  store.set(name);
-  if (!$('wish-name').value) $('wish-name').value = name;
-  saveName(name);
-  for (const p of photos.values()) if (p.mine) p.name = name;
-};
-
 async function decode(file) {
   try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch {}
   const url = URL.createObjectURL(file);
@@ -373,7 +379,7 @@ async function send(file, challenge) {
   const up = await retrying(() => api('/api/uploads', { method: 'POST' }));
   await Promise.all([retrying(() => put(up.photo, photo.blob)), retrying(() => put(up.thumb, thumb.blob))]);
   return retrying(() => api('/api/photos', {
-    method: 'POST', data: { uid: up.uid, name: $('name').value, w: photo.w, h: photo.h, mission: challenge },
+    method: 'POST', data: { uid: up.uid, name: myName, w: photo.w, h: photo.h, mission: challenge },
   }));
 }
 
@@ -536,7 +542,7 @@ $('wish-form').onsubmit = async (e) => {
   $('wish-status').textContent = 'Enviando…';
   try {
     // Sin reintento automático: si solo se perdió la respuesta, el mensaje saldría repetido.
-    const w = await api('/api/wishes', { method: 'POST', data: { text, name: $('wish-name').value } });
+    const w = await api('/api/wishes', { method: 'POST', data: { text, name: $('wish-name').value.trim() || myName } });
     const row = wishRow(w);
     $('wishes').prepend(row);
     beat(row);

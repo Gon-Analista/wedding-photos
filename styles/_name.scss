@@ -1,0 +1,151 @@
+@use 'tokens' as *;
+
+// Tarjeta del nombre, con la flor prendida arriba
+.name-view {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  container-type: size;
+  overflow: hidden;
+  perspective: 900px;
+}
+
+.name-flower { svg { display: block; overflow: visible; } .petal { transform-origin: 0 0; } }
+
+.name-view > .name-flower, .name-view > .loader-flower {
+  position: relative;
+  z-index: 1;
+  width: 136px;
+  margin-bottom: -70px;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba($night, .22));
+}
+
+.name-card {
+  @include stitched(9px, $coral);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 14px;
+  width: min(100cqw - 36px, 360px);
+  padding: 84px 32px 32px;
+  border-radius: 28px;
+  background: $cream;
+  color: $ink;
+  text-align: center;
+  transform-origin: 50% 0;
+  box-shadow: 0 14px 40px rgba($night, .18);
+  cursor: default;
+
+  .btn { width: 100%; transition: background .3s, color .3s, box-shadow .3s, scale .2s $ease-out; }
+  .link { min-height: 44px; margin: -6px 0 -14px; color: $ink; }
+}
+
+.name-title { @include script(min(3.1rem, 12cqw), .95); color: $pink; overflow-wrap: anywhere; }
+.name-hint {
+  min-height: 1.5em;
+  font-size: .95rem;
+  text-wrap: balance;
+  &.error { color: #a3140b; font-weight: 600; }
+}
+
+// Se escribe sobre una línea, como en una tarjeta de papel
+.name-line {
+  position: relative;
+  width: 100%;
+
+  input {
+    width: 100%;
+    min-height: 54px;
+    padding: 0 4px;
+    border: 0;
+    border-bottom: 2px solid $sand;
+    border-radius: 0;
+    outline: 0;
+    background: none;
+    color: $ink;
+    font: 400 1.5rem/1.2 $caps;
+    text-align: center;
+    &::placeholder { color: $soft; opacity: .75; font-size: 1.25rem; }
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    border-radius: 2px;
+    background: $pink;
+    scale: 0 1;
+    transition: scale .45s $ease-out;
+  }
+  &:focus-within::after { scale: 1 1; }
+}
+
+// Ya firmada: queda solo el saludo, centrado en la tarjeta
+.name-card.signed {
+  .name-line, .name-hint, .btn, .link { opacity: 0 !important; transition: opacity .2s; }
+  .long { font-size: 2.3rem; }
+  .name-title { position: absolute; inset: 84px 26px 32px; display: grid; place-content: center; }
+}
+
+.name-petal {
+  position: absolute;
+  z-index: 2;
+  width: 11px;
+  height: 20px;
+  border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%;
+  background: #b3334a;
+  pointer-events: none;
+}
+
+// Teléfono de lado, o con el teclado abierto
+@container (max-height: 460px) {
+  .name-view > .name-flower, .name-view > .loader-flower { width: 72px; margin-bottom: -38px; }
+  .name-card { gap: 8px; padding: 42px 28px 20px; }
+  .name-title { font-size: 2.4rem; }
+  .name-card.signed .long { font-size: 1.9rem; }
+  .name-card .btn { min-height: 48px; }
+  .name-card.signed .name-title { inset: 42px 24px 20px; }
+}
+
+.rename {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba($night, .6);
+  overflow: hidden;
+  @include motion { animation: late .25s; }
+  &::backdrop { background: none; }
+}
+
+// Saludo de la portada: tocarlo cambia el nombre
+.hello {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 6px 8px 6px 20px;
+  border: 1.5px dashed $coral;
+  border-radius: 24px;
+  background: $cream;
+  color: $ink;
+  font: 400 1.2rem/1.2 $caps;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background .2s;
+  @include hover { background: #f7ded3; }
+
+  span { min-width: 0; }
+  svg { flex: none; width: 32px; padding: 8px; border-radius: 50%; background: #f7ded3; fill: none; stroke: $ink; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
+
+.word, .word i { display: inline-block; font-style: normal; }

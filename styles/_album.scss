@@ -69,31 +69,6 @@
   @include wide { padding-inline: 24px; }
 }
 
-.name {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  color: $soft;
-  font-size: .9rem;
-  white-space: nowrap;
-
-  input {
-    width: 100%;
-    min-width: 0;
-    max-width: 170px;
-    min-height: 44px;
-    padding: 0 16px;
-    border: 1.5px solid $sand;
-    border-radius: 22px;
-    background: #fff;
-    color: $ink;
-    font-size: 1rem;
-
-    &::placeholder { color: $soft; }
-  }
-}
-
 // Filas que respetan la proporción de cada foto (--r)
 .grid {
   --row: 116px;

@@ -100,21 +100,30 @@
   cursor: pointer;
 }
 
-// Tapas del álbum
+// Libro abierto: hojas de papel, con el canto de las de abajo asomando
 .book-frame {
   position: relative;
-  padding: 7px;
-  border-radius: 18px;
-  background: #a63a4e;
-  box-shadow: 0 8px 26px rgba($night, .2);
+  margin-bottom: 10px;
+  border-radius: 10px;
+  filter: drop-shadow(0 12px 22px rgba($ink, .16));
 
-  @include wide { padding: 12px; }
+  &::before, &::after {
+    content: '';
+    position: absolute;
+    inset: 8px 5px -5px;
+    z-index: -1;
+    border: 1px solid $line;
+    border-radius: 10px;
+    background: $cream;
+  }
+  &::after { inset: 14px 11px -10px; z-index: -2; background: $paper; }
 }
 
 .g-view {
   display: flex;
-  min-height: 240px;
-  border-radius: 11px;
+  min-height: 250px;
+  border: 1px solid $line;
+  border-radius: 10px;
   background: $cream;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -141,32 +150,56 @@
   flex-direction: column;
   flex: 0 0 100%;
   min-width: 0;
-  padding: 14px 14px 6px;
+  padding: 26px 24px 16px;
   background: $cream;
   scroll-snap-align: start;
 
   @media (min-width: 720px) {
     flex-basis: 50%;
-    padding: 20px 24px 8px;
-    // Solo se detiene en hojas izquierdas; la sombra marca el lomo
-    &:nth-child(even) { scroll-snap-align: none; background: linear-gradient(90deg, rgba($night, .13), transparent 9%) $cream; }
-    &:nth-child(odd) { background: linear-gradient(270deg, rgba($night, .13), transparent 9%) $cream; }
+    padding: 34px 38px 20px;
+    // Solo se detiene en hojas izquierdas; un pliegue suave marca el centro
+    &:nth-child(even) { scroll-snap-align: none; background: linear-gradient(90deg, rgba($sand, .5), rgba($sand, .12) 3%, transparent 9%) $cream; }
+    &:nth-child(odd) { background: linear-gradient(270deg, rgba($sand, .5), rgba($sand, .12) 3%, transparent 9%) $cream; }
   }
 
+  // Filete como el de la invitación
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 10px;
+    border: 1px solid rgba($coral, .6);
+    border-radius: 8px;
+    pointer-events: none;
+    @include wide { inset: 14px; }
+  }
+
+  // Centradas: una hoja con pocas fotos también se ve compuesta
   ul {
-    display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--rows), auto);
-    align-content: start;
-    gap: 10px;
-    @include wide { gap: 14px; }
+    --gap: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--gap);
+    margin: auto 0;
+    @include wide { --gap: 14px; }
   }
 
-  > p { margin: auto auto 0; padding-top: 8px; color: $soft; font: 400 .95rem/1.4 $caps; }
+  > p { margin: 0 auto; padding-top: 10px; color: $soft; font: 400 .95rem/1.4 $caps; }
 
-  &.blank .flowers { position: absolute; inset: 0; width: 46%; margin: auto; opacity: .85; }
+  .blank-art {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 10px;
+    padding: 30px;
+    text-align: center;
+    .flowers { width: 118px; }
+    p { @include script(2.2rem, 1); color: $pink; &:empty { display: none; } }
+  }
 
-  li { min-width: 0; }
+  li { flex: none; width: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols)); }
   li:nth-child(3n + 1) button { rotate: -1.2deg; }
   li:nth-child(4n + 2) button { rotate: 1.1deg; }
 
