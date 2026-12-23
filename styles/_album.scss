@@ -294,7 +294,7 @@
     min-width: 0;
     font-size: .92rem;
     line-height: 1.35;
-    strong { @include script(1.9rem, 1); display: block; margin-bottom: 2px; }
+    strong { display: block; margin-bottom: 4px; font: 400 1.4rem/1.15 $caps; }
   }
 
   &-go {
@@ -315,12 +315,11 @@
 }
 
 .playlist {
-  background: $olive-dark;
-  color: #fff;
+  background: #f3e6c8;
+  color: $ink;
 
   .extra-art {
-    --blob: #{$coral};
-    .line { stroke: $cream; }
+    --blob: #e2c078;
     @include motion { .drawing { animation: spin 7s linear infinite; } }
   }
 }
