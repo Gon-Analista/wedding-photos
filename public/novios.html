@@ -15,73 +15,114 @@
   <p id="gate-text"></p>
 </main>
 <div id="panel-root" hidden>
-  <header class="hero small">
+  <header class="hero panel-hero">
     <h1 id="couple"></h1>
     <p class="hero-text" id="stats"></p>
-    <a class="hero-link" href="/">Ver el álbum</a>
+    <progress id="space" max="1" value="0" aria-label="Espacio usado"></progress>
+    <a class="hero-link" href="/">Ver la página de los invitados</a>
   </header>
   <main class="panel">
     <section class="manage">
-      <h2>Administrar fotos</h2>
+      <h2>El álbum</h2>
       <div class="tabs" role="group" aria-label="Qué fotos ver">
-        <button data-state="live" aria-pressed="true">En el álbum <span></span></button>
+        <button data-state="live" aria-pressed="true">Publicadas <span></span></button>
         <button data-state="hidden" aria-pressed="false">Ocultas <span></span></button>
         <button data-state="trash" aria-pressed="false">Papelera <span></span></button>
       </div>
-      <p id="g-help" class="muted"></p>
       <div class="g-tools">
         <input id="g-search" type="search" maxlength="40" placeholder="Buscar por nombre" aria-label="Buscar por nombre">
         <select id="g-sort" aria-label="Orden">
-          <option value="new">Más nuevas</option>
-          <option value="likes">Más corazones</option>
+          <option value="new">Nuevas</option>
+          <option value="likes">Más queridas</option>
         </select>
-        <button id="g-all" class="link">Elegir todas</button>
+        <div class="zoom" role="group" aria-label="Tamaño de las fotos">
+          <button id="g-less" aria-label="Fotos más pequeñas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+          <button id="g-plus" aria-label="Fotos más grandes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+        </div>
+        <button id="g-choose" class="btn quiet small">Elegir varias</button>
       </div>
-      <ul id="g-grid" class="g-grid"></ul>
-      <p id="g-status" class="muted" role="status"></p>
-      <button id="g-more" class="btn quiet" hidden>Ver más</button>
+      <button id="g-filter" class="g-filter" hidden></button>
+      <p id="g-help" class="muted"></p>
+      <div class="book-frame">
+        <div id="g-view" class="g-view" tabindex="0" role="region" aria-label="Páginas del álbum"></div>
+        <p id="g-status" class="g-empty" role="status"></p>
+      </div>
+      <div id="g-nav" class="g-nav">
+        <button id="g-prev" class="turn" aria-label="Página anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <p id="g-page"></p>
+        <button id="g-next" class="turn" aria-label="Página siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
       <div id="g-bar" class="g-bar" hidden>
         <p id="g-bar-text" role="status"></p>
         <div id="g-actions" class="actions"></div>
       </div>
     </section>
-    <section>
+    <section class="wide-card">
+      <h2>Retos</h2>
+      <p>Toca un reto para ver sus fotos.</p>
+      <ul id="m-list" class="m-list"></ul>
+      <div class="stars-box">
+        <p id="stars-text"></p>
+        <ul id="stars" class="stars"></ul>
+      </div>
+    </section>
+    <section class="wide-card sand">
+      <div class="card-head">
+        <h2>Invitados</h2>
+        <select id="p-sort" aria-label="Orden de los invitados">
+          <option value="photos">Más fotos</option>
+          <option value="missions">Más retos</option>
+          <option value="name">Por nombre</option>
+        </select>
+      </div>
+      <p id="p-text" role="status"></p>
+      <ul id="p-list" class="p-list"></ul>
+      <button id="p-more" class="btn quiet" hidden></button>
+    </section>
+    <section class="rose">
+      <span class="card-art" data-art="selfie"></span>
       <h2>Descargar todo</h2>
-      <p id="dl-text" class="muted"></p>
+      <p id="dl-text"></p>
       <ol id="parts" class="parts"></ol>
       <button id="prepare" class="btn">Preparar descarga</button>
       <p id="dl-error" class="error" role="alert" hidden></p>
     </section>
-    <section>
+    <section class="green">
+      <span class="card-art" data-art="pista"></span>
       <h2>Pantalla en vivo</h2>
-      <p class="muted">Para el proyector o la tele del salón. Muestra las fotos a medida que llegan, los mensajes del libro y el código QR. Lo que borres desaparece de la pantalla en unos segundos.</p>
+      <p>Para el proyector o la tele del salón: pasa las fotos a medida que llegan, con los mensajes y el código QR.</p>
       <div class="actions">
         <a class="btn" href="/pantalla" target="_blank">Abrir pantalla</a>
         <button id="copy-screen" class="btn quiet">Copiar enlace</button>
       </div>
       <p class="muted">Si la computadora del salón es otra, abre ahí el enlace copiado. No da acceso a este panel.</p>
     </section>
-    <section>
+    <section class="pink">
+      <span class="card-art" data-art="libro"></span>
       <h2>Libro de deseos</h2>
-      <p id="wishes-text" class="muted" role="status"></p>
-      <button id="wishes-save" class="btn" hidden>Descargar mensajes</button>
+      <p id="wishes-text" role="status"></p>
       <ul id="wishes" class="wishes"></ul>
+      <button id="wishes-save" class="btn" hidden>Descargar mensajes</button>
     </section>
     <section>
+      <span class="card-art" data-art="brindis"></span>
       <h2>Subida de fotos y mensajes</h2>
       <p id="open-text" role="status"></p>
       <button id="toggle" class="btn quiet"></button>
     </section>
-    <section class="print">
-      <h2>Código QR para las mesas</h2>
-      <p class="muted">Cualquiera con este código puede ver y subir fotos. No lo publiques en redes.</p>
-      <fieldset>
-        <label><input type="radio" name="layout" value="poster" checked> Un cartel por hoja</label>
-        <label><input type="radio" name="layout" value="cards"> Cuatro tarjetas por hoja</label>
-      </fieldset>
-      <div class="actions">
-        <button id="print" class="btn">Imprimir</button>
-        <button id="copy" class="btn quiet">Copiar enlace</button>
+    <section class="print sand">
+      <div class="print-words">
+        <span class="card-art" data-art="ramo"></span>
+        <h2>Código QR para las mesas</h2>
+        <p>Cualquiera con este código puede ver y subir fotos. No lo publiques en redes.</p>
+        <fieldset>
+          <label><input type="radio" name="layout" value="poster" checked> Un cartel por hoja</label>
+          <label><input type="radio" name="layout" value="cards"> Cuatro tarjetas por hoja</label>
+        </fieldset>
+        <div class="actions">
+          <button id="print" class="btn">Imprimir</button>
+          <button id="copy" class="btn quiet">Copiar enlace</button>
+        </div>
       </div>
       <div id="sheet" class="sheet"></div>
     </section>

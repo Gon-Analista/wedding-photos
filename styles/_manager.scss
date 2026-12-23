@@ -1,0 +1,311 @@
+@use 'tokens' as *;
+
+// "El álbum" del panel: páginas que se pasan hacia el lado
+.panel .manage {
+  align-items: stretch;
+  background: none;
+  padding: 8px 4px 12px;
+
+  h2 { @include script(3.2rem, 1); color: $pink; text-align: center; }
+  > .muted { max-width: none; text-align: center; color: $soft; }
+}
+
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+
+  button {
+    flex: 1 1 auto;
+    max-width: 200px;
+    min-height: 44px;
+    padding: 0 6px;
+    border: 1.5px solid $sand;
+    border-radius: 22px;
+    background: #fff;
+    font-weight: 600;
+    font-size: .88rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .2s;
+
+    @include wide { font-size: 1rem; }
+    span { color: $soft; font-weight: 400; }
+    &[aria-pressed='true'] { border-color: $olive-dark; background: $olive-dark; color: #fff; span { color: #fff; } }
+  }
+}
+
+.g-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  input, select {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1.5px solid $sand;
+    border-radius: 22px;
+    background: #fff;
+    color: $ink;
+    font: 400 1rem $sans;
+  }
+  input { flex: 1 1 100%; &::placeholder { color: $soft; } }
+  select { flex: 1 1 0; }
+  .btn.small { min-height: 44px; padding-inline: 14px; font-size: .92rem; white-space: nowrap; }
+
+  @include wide {
+    gap: 10px;
+    input { flex: 1 1 0; }
+    select { flex: none; }
+  }
+}
+
+.zoom {
+  display: flex;
+  flex: none;
+  border: 1.5px solid $sand;
+  border-radius: 22px;
+  background: #fff;
+  overflow: hidden;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 41px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    & + button { border-left: 1.5px solid $line; }
+    &:disabled { opacity: .35; cursor: default; }
+    &:focus-visible { outline-offset: -3px; }
+  }
+  svg { width: 22px; fill: none; stroke: $ink; stroke-width: 2.5; stroke-linecap: round; }
+}
+
+// Filtro activo: tocarlo lo quita
+.g-filter {
+  align-self: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 44px 0 20px;
+  border: 0;
+  border-radius: 22px;
+  background: #f8dbe3 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2351473f' stroke-width='2.500' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E") right 14px center / 20px no-repeat;
+  font: 400 1.1rem/1.2 $caps;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+// Tapas del álbum
+.book-frame {
+  position: relative;
+  padding: 7px;
+  border-radius: 18px;
+  background: #a63a4e;
+  box-shadow: 0 8px 26px rgba($night, .2);
+
+  @include wide { padding: 12px; }
+}
+
+.g-view {
+  display: flex;
+  min-height: 240px;
+  border-radius: 11px;
+  background: $cream;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  perspective: 1400px;
+  &::-webkit-scrollbar { display: none; }
+}
+
+.g-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  text-align: center;
+  pointer-events: none;
+  &:empty { display: none; }
+}
+
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 100%;
+  min-width: 0;
+  padding: 14px 14px 6px;
+  background: $cream;
+  scroll-snap-align: start;
+
+  @media (min-width: 720px) {
+    flex-basis: 50%;
+    padding: 20px 24px 8px;
+    // Solo se detiene en hojas izquierdas; la sombra marca el lomo
+    &:nth-child(even) { scroll-snap-align: none; background: linear-gradient(90deg, rgba($night, .13), transparent 9%) $cream; }
+    &:nth-child(odd) { background: linear-gradient(270deg, rgba($night, .13), transparent 9%) $cream; }
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), auto);
+    align-content: start;
+    gap: 10px;
+    @include wide { gap: 14px; }
+  }
+
+  > p { margin: auto auto 0; padding-top: 8px; color: $soft; font: 400 .95rem/1.4 $caps; }
+
+  &.blank .flowers { position: absolute; inset: 0; width: 46%; margin: auto; opacity: .85; }
+
+  li { min-width: 0; }
+  li:nth-child(3n + 1) button { rotate: -1.2deg; }
+  li:nth-child(4n + 2) button { rotate: 1.1deg; }
+
+  // Cada foto, pegada con su marco blanco
+  button {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 3px solid #fff;
+    border-radius: 3px;
+    background: $line;
+    box-shadow: 0 1px 5px rgba($night, .32);
+    cursor: zoom-in;
+    transition: scale .2s $ease-out;
+    @include hover { scale: 1.06; z-index: 1; }
+  }
+
+  img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  li p {
+    display: none;
+    padding-top: 6px;
+    font-size: .88rem;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .named & li p { display: block; }
+
+  .hearts {
+    position: absolute;
+    right: -7px;
+    bottom: -7px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 8px 4px 6px;
+    border-radius: 12px;
+    background: #fff;
+    color: $red-dark;
+    font-weight: 600;
+    font-size: .8rem;
+    line-height: 1;
+    box-shadow: 0 1px 5px rgba($night, .35);
+    .heart { width: 14px; height: 14px; fill: $red; stroke: $red; }
+  }
+}
+
+// Una sola foto por página: entera, sin recortar
+.g-view[style*='--cols: 1;'] img { object-fit: contain; }
+
+.choosing {
+  .page button { cursor: pointer; }
+
+  .page button::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: rgba($night, .4);
+    box-shadow: 0 1px 4px rgba($night, .5);
+  }
+
+  .chosen button { box-shadow: 0 0 0 3px $red; }
+  .chosen img { opacity: .75; }
+  .chosen button::after { background: $red url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.500l4 4 8-9'/%3E%3C/svg%3E"); }
+}
+
+// Las hojas giran un poco al entrar y salir, donde el navegador lo permite
+@supports (animation-timeline: view()) {
+  @include motion {
+    .page ul {
+      animation: turn-in linear both, turn-out linear both;
+      animation-timeline: view(inline);
+      animation-range: entry, exit;
+    }
+  }
+  @keyframes turn-in { from { transform: rotateY(-38deg); transform-origin: left; opacity: .4; } }
+  @keyframes turn-out { to { transform: rotateY(38deg); transform-origin: right; opacity: .4; } }
+}
+
+.g-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+
+  p { min-width: 11.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+}
+
+.turn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid $sand;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+  transition: opacity .2s, background .2s;
+  @include hover { background: $line; }
+  &:disabled { opacity: .35; cursor: default; }
+  svg { width: 22px; fill: none; stroke: $ink; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+}
+
+// Barra de acciones: siempre a la mano mientras se eligen fotos
+.g-bar {
+  position: sticky;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 24px;
+  background: $night;
+  color: #fff;
+  box-shadow: 0 6px 22px rgba($night, .35);
+
+  // Teléfono: texto y "Todas" arriba, acciones abajo. Pantalla ancha: una fila.
+  .actions { display: contents; }
+  p { flex: 1 1 55%; padding-left: 8px; font-weight: 600; }
+  .chip { order: 2; flex: 1 1 auto; padding-inline: 12px; }
+  .chip.plain, .chip:only-child { order: 1; flex: none; }
+  .chip.plain { background: none; text-decoration: underline; }
+  :focus-visible { outline-color: #fff; }
+
+  @include wide {
+    flex-wrap: nowrap;
+    p { flex-basis: auto; }
+    .chip { flex: none; padding-inline: 20px; }
+  }
+}

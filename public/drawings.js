@@ -2,7 +2,7 @@
 const wrap = (tint, line) => `<svg class="drawing" viewBox="0 0 100 100" aria-hidden="true"><g class="tint">${tint}</g><g class="line">${line}</g></svg>`;
 
 const glass = `<path d="M20 28h27c0 15-4 25-13.500 25S20 43 20 28zM33.500 53v25M24 79h19"/>`;
-const heart = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 9C-14-1-9-12-3-10q3 1 3 4 0-3 3-4C9-12 14-1 0 9z"/>`;
+const heart = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" style="stroke-width:${(1.8 / s).toFixed(2)}" d="M0 9C-14-1-9-12-3-10q3 1 3 4 0-3 3-4C9-12 14-1 0 9z"/>`;
 // Corazón de los "me gusta"
 export const heartIcon = '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500C3.500 14.500 2.500 9.500 4 6.800 5.800 3.600 10 3.800 12 7.400c2-3.600 6.200-3.800 8-.6 1.500 2.700.5 7.700-8 13.700z"/></svg>';
 

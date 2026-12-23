@@ -2,6 +2,10 @@ import { api, enter, retrying, getPhoto, ApiError } from './api.js';
 import { plaque, envelope } from './decor.js';
 import { drawings, flowers, heartIcon } from './drawings.js';
 import { startLoader } from './loader.js';
+import { love } from './love.js';
+import { MISSIONS, missionText } from './missions.js';
+import { triumph } from './triumph.js';
+import { wakeAudio } from './sound.js';
 import { wishCard } from './wishes.js';
 import { intro, reveal, celebrate, zoomIn, beat, nudge } from './motion.js';
 
@@ -14,6 +18,7 @@ const photos = new Map(); // id → { ...foto, li }
 let pending = [];         // fotos nuevas que esperan a que el invitado vuelva arriba
 
 /* ---------- Entrada ---------- */
+const store = { get: () => { try { return localStorage.getItem('name'); } catch { return null; } }, set: (v) => { try { localStorage.setItem('name', v); } catch {} } };
 const loader = startLoader($('loader'));
 let firstPage = null; // se pide durante la animación de entrada
 
@@ -24,6 +29,7 @@ async function start() {
     // Deja listas las miniaturas que se asoman del sobre
     firstPage.then((r) => r.photos.slice(0, 6).forEach((p) => { new Image().src = p.thumb; }), () => {});
     await loader.ready;
+    await meet(me);
     admin = me.admin;
     $('couple').append(plaque(me.couple));
     $('couple').firstChild.insertAdjacentHTML('beforeend', flowers);
@@ -54,6 +60,18 @@ async function start() {
     $('gate').hidden = false;
   }
 }
+// Nombre de este dispositivo: se pregunta una sola vez y queda guardado también en el álbum
+async function meet(me) {
+  let name = store.get();
+  if (name === null && me.name !== null) name = me.name;
+  if (name === null && !admin) name = await loader.ask();
+  store.set(name ?? '');
+  $('name').value = $('wish-name').value = name ?? '';
+  if (!admin && name !== me.name) saveName(name);
+}
+// Si falla la conexión no molesta: se reintenta en la próxima visita, y cada foto lleva su nombre.
+const saveName = (name) => retrying(() => api('/api/me', { method: 'PUT', data: { name } })).catch(() => {});
+
 $('gate-retry').onclick = () => location.reload();
 addEventListener('hashchange', () => location.reload());
 
@@ -112,7 +130,7 @@ async function toggleLike(id) {
   // Se pinta al instante; si falla la conexión, vuelve atrás.
   Object.assign(p, { liked: !p.liked, likes: Math.max(0, p.likes + (p.liked ? -1 : 1)) });
   paintLike(id);
-  if (p.liked) beat(current === id ? $('like') : p.heart);
+  if (p.liked) love(current === id ? $('like') : p.heart);
   try {
     Object.assign(p, await retrying(() => api(`/api/photos/${id}/like`, { method: p.liked ? 'PUT' : 'DELETE' }), 3));
   } catch { Object.assign(p, before); }
@@ -138,12 +156,6 @@ $('see').onclick = () => {
 };
 
 /* ---------- Retos ---------- */
-const MISSIONS = [
-  ['brindis', 'Un brindis con tu mesa'], ['pista', 'El mejor paso de baile'],
-  ['selfie', 'Una selfie con los novios'], ['beso', 'Un beso robado'],
-  ['gala', 'El más elegante'], ['torta', 'El corte de la torta'],
-  ['ramo', 'Quién atrapa el ramo'], ['anillos', 'Los anillos de cerca'],
-];
 const missionCards = new Map();
 const missionOf = new WeakMap(); // archivo → reto con el que se eligió
 let mission = null;
@@ -164,6 +176,7 @@ function completeMission(key) {
   doneMissions.add(key);
   try { localStorage.setItem('missions', JSON.stringify([...doneMissions])); } catch {}
   paintMissions();
+  triumph(key, new Set(doneMissions), $('name').value.trim());
 }
 
 $('missions-list').append(...MISSIONS.map(([key, text]) => {
@@ -173,7 +186,7 @@ $('missions-list').append(...MISSIONS.map(([key, text]) => {
   const state = Object.assign(document.createElement('span'), { className: 'sr-only' });
   btn.append(Object.assign(document.createElement('span'), { className: 'mission-text', textContent: text }), state);
   // El clic en el selector borra el reto anterior, así que se anota después.
-  btn.onclick = () => { pick(); mission = key; };
+  btn.onclick = () => { wakeAudio(); pick(); mission = key; };
   li.append(btn);
   missionCards.set(key, { li, state });
   return li;
@@ -302,14 +315,13 @@ setInterval(poll, POLL);
 document.addEventListener('visibilitychange', poll);
 
 /* ---------- Subida ---------- */
-const store = { get: () => { try { return localStorage.getItem('name') || ''; } catch { return ''; } }, set: (v) => { try { localStorage.setItem('name', v); } catch {} } };
-for (const id of ['name', 'wish-name']) {
-  $(id).value = store.get();
-  $(id).onchange = () => {
-    store.set($(id).value.trim());
-    $('name').value = $('wish-name').value = store.get() || $(id).value.trim();
-  };
-}
+$('name').onchange = () => {
+  const name = $('name').value.trim();
+  store.set(name);
+  if (!$('wish-name').value) $('wish-name').value = name;
+  saveName(name);
+  for (const p of photos.values()) if (p.mine) p.name = name;
+};
 
 async function decode(file) {
   try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch {}
@@ -356,12 +368,12 @@ async function put(url, blob) {
   if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).error || 'No se pudo subir');
 }
 
-async function send(file) {
+async function send(file, challenge) {
   const { photo, thumb } = await prepare(file);
   const up = await retrying(() => api('/api/uploads', { method: 'POST' }));
   await Promise.all([retrying(() => put(up.photo, photo.blob)), retrying(() => put(up.thumb, thumb.blob))]);
   return retrying(() => api('/api/photos', {
-    method: 'POST', data: { uid: up.uid, name: $('name').value, w: photo.w, h: photo.h },
+    method: 'POST', data: { uid: up.uid, name: $('name').value, w: photo.w, h: photo.h, mission: challenge },
   }));
 }
 
@@ -389,7 +401,7 @@ async function worker() {
     const file = queue.shift();
     showProgress();
     try {
-      const p = await send(file);
+      const p = await send(file, missionOf.get(file));
       if (!photos.has(p.id)) { addPhoto(p, true); total++; }
       done++;
       completeMission(missionOf.get(file));
@@ -429,7 +441,7 @@ async function show(id) {
   $('full').src = p.thumb;
   $('full').alt = p.name ? `Foto de ${p.name}` : 'Foto';
   const time = new Date(p.at).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
-  $('caption').textContent = p.name ? `${p.name}, ${time}` : time;
+  $('caption').textContent = [p.name, time, missionText(p.mission)].filter(Boolean).join(', ');
   $('delete').hidden = !(admin || p.mine);
   $('delete').textContent = 'Borrar'; $('delete').dataset.sure = '';
   paintLike(id);

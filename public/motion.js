@@ -88,6 +88,23 @@ export function celebrate(from) {
   confetti({ ...common, particleCount: 45, angle: 115, spread: 60, startVelocity: 48, origin: { x: 0.9, y } });
 }
 
+// Lluvia de pétalos y corazones para un reto cumplido, dibujada dentro de `root`
+export function shower(root, all) {
+  if (calm) return;
+  const canvas = document.createElement('canvas');
+  root.append(canvas);
+  const fire = cannon.create(canvas, { useWorker: false, resize: true });
+  const common = { shapes: [petal, heart, 'circle'], colors: ['#d93349', '#e08e79', '#d93672', '#e2c078', '#b9bf98', '#fffdf6'], ticks: 300, scalar: 1.4 };
+  fire({ ...common, particleCount: 90, spread: 360, startVelocity: 34, gravity: 0.6, origin: { x: 0.5, y: 0.42 } });
+  for (let i = 1; i <= (all ? 7 : 1); i++) {
+    setTimeout(() => {
+      if (!root.isConnected) return;
+      fire({ ...common, particleCount: 36, angle: 60, spread: 65, startVelocity: 52, gravity: 0.8, origin: { x: 0, y: 0.8 } });
+      fire({ ...common, particleCount: 36, angle: 120, spread: 65, startVelocity: 52, gravity: 0.8, origin: { x: 1, y: 0.8 } });
+    }, i * 550);
+  }
+}
+
 // La foto crece desde su lugar en la cuadrícula
 export function zoomIn(img, tile) {
   if (calm) return;

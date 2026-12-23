@@ -1,3 +1,4 @@
+import { MISSIONS } from '../public/missions.js';
 import { presign } from './presign.js';
 
 const PAGE = 40;
@@ -74,8 +75,13 @@ const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u
 
 const guestUrl = (env, url) => `${url.origin}/#${encodeURIComponent(env.GUEST_KEY)}`;
 
-const about = (env, url, admin) => ({
-  admin, couple: env.COUPLE, playlist: env.PLAYLIST_URL || null, guestUrl: guestUrl(env, url),
+const oneLine = (s) => clean(s, 40).replace(/\n/g, ' ');
+
+// `name` es null si este dispositivo todavía no ha dicho cómo se llama (o prefirió no decirlo: '')
+const about = async (env, url, admin, device) => ({
+  admin,
+  name: device ? (await env.DB.prepare('SELECT name FROM guests WHERE device = ?').bind(device).first())?.name ?? null : null,
+  couple: env.COUPLE, playlist: env.PLAYLIST_URL || null, guestUrl: guestUrl(env, url),
 });
 
 const eventRow = (env) => env.DB.prepare('SELECT photos, bytes, uploads_open FROM event WHERE id = 1').first();
@@ -85,7 +91,8 @@ async function enter(req, env, url) {
   const k = typeof key === 'string' ? key : '';
   const admin = await same(k, env.ADMIN_KEY);
   if (!admin && !(await same(k, env.GUEST_KEY))) throw new HttpError(401, 'Este enlace no es válido');
-  const res = json(about(env, url, admin));
+  const known = cookies(req).device || '';
+  const res = json(await about(env, url, admin, UID.test(known) ? known : null));
   const attrs = `Path=/; Max-Age=15552000; HttpOnly; SameSite=Lax${url.protocol === 'https:' ? '; Secure' : ''}`;
   res.headers.append('set-cookie', `${admin ? 'admin' : 'guest'}=${encodeURIComponent(k)}; ${attrs}`);
   if (!UID.test(cookies(req).device || '')) {
@@ -106,7 +113,7 @@ async function view(env, who, cfg, p) {
   return {
     id: p.id, name: p.name, w: p.width, h: p.height, at: p.created_at,
     mine: p.owner === who.device,
-    likes: p.likes, liked: !!p.liked,
+    likes: p.likes, liked: !!p.liked, mission: p.mission,
     thumb: cfg ? await readUrl(cfg, 'thumb', p.uid) : `/api/photos/${p.id}/thumb`,
   };
 }
@@ -174,7 +181,7 @@ async function proxyUpload(req, env, uid, kind) {
 }
 
 async function finishUpload(req, env, who) {
-  const { uid, name, w, h } = await body(req);
+  const { uid, name, w, h, mission } = await body(req);
   if (!who.device) throw new HttpError(401, 'Escanea el código QR para entrar');
   if (typeof uid !== 'string' || !UID.test(uid) || !inRange(w, 20000) || !inRange(h, 20000)) {
     throw new HttpError(400, 'Petición no válida');
@@ -192,11 +199,27 @@ async function finishUpload(req, env, who) {
     await env.BUCKET.delete(keys);
     throw new HttpError(413, 'La foto pesa demasiado');
   }
-  const row = await env.DB.prepare(
-    'INSERT INTO photos (uid, owner, name, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO NOTHING RETURNING *',
-  ).bind(uid, who.device, clean(name, 40).replace(/\n/g, ' '), w, h, photo.size + thumb.size, Date.now()).first() || (await find());
+  const now = Date.now(), author = oneLine(name);
+  const challenge = MISSIONS.some(([key]) => key === mission) ? mission : null;
+  const [inserted] = await env.DB.batch([
+    env.DB.prepare('INSERT INTO photos (uid, owner, name, width, height, bytes, created_at, mission) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO NOTHING RETURNING *')
+      .bind(uid, who.device, author, w, h, photo.size + thumb.size, now, challenge),
+    env.DB.prepare('INSERT INTO guests (device, name, created_at) VALUES (?, ?, ?) ON CONFLICT (device) DO NOTHING').bind(who.device, author, now),
+  ]);
+  const row = inserted.results[0] || (await find());
   if (!row) throw new HttpError(409, 'Esa foto ya existe');
   return json(await view(env, who, cfg, row));
+}
+
+// El nombre es del dispositivo: si lo corrige, cambia también en las fotos que ya subió.
+async function rename(req, env, who) {
+  if (!who.device) throw new HttpError(401, 'Escanea el código QR para entrar');
+  const name = oneLine((await body(req)).name);
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO guests (device, name, created_at) VALUES (?, ?, ?) ON CONFLICT (device) DO UPDATE SET name = excluded.name').bind(who.device, name, Date.now()),
+    env.DB.prepare('UPDATE photos SET name = ? WHERE owner = ? AND name <> ?').bind(name, who.device, name),
+  ]);
+  return json({ name });
 }
 
 async function readPhoto(env, who, id, kind) {
@@ -252,19 +275,42 @@ async function totals(env) {
   return { bytes: ev.results[0].bytes, counts: { live: 0, hidden: 0, trash: 0, ...Object.fromEntries(states.results.map((x) => [x.state, x.n])) } };
 }
 
-// Fotos del panel: por estado, con búsqueda por nombre y orden por fecha o corazones
-async function gallery(env, url) {
+// Invitados con sus totales. No se entrega `device`: con él se podría actuar en su nombre.
+async function guestList(env) {
+  const [guests, sums, challenges] = await env.DB.batch([
+    env.DB.prepare('SELECT id, device, name FROM guests'),
+    env.DB.prepare("SELECT owner, SUM(state = 'live') AS photos, SUM(CASE WHEN state = 'live' THEN likes ELSE 0 END) AS likes, GROUP_CONCAT(DISTINCT mission) AS missions FROM photos GROUP BY owner"),
+    // Con MAX(id), SQLite toma uid de esa misma fila: la foto más reciente hace de portada
+    env.DB.prepare("SELECT mission, uid, MAX(id) AS id, COUNT(*) AS photos FROM photos WHERE state = 'live' AND mission IS NOT NULL GROUP BY mission"),
+  ]);
+  const cfg = s3(env);
+  const by = new Map(sums.results.map((x) => [x.owner, x]));
+  return json({
+    missions: await Promise.all(challenges.results.map(async ({ mission, uid, id, photos }) => ({ key: mission, photos, thumb: cfg ? await readUrl(cfg, 'thumb', uid) : `/api/photos/${id}/thumb` }))),
+    guests: guests.results.map(({ id, device, name }) => {
+    const x = by.get(device);
+    return { id, name, photos: x?.photos ?? 0, likes: x?.likes ?? 0, missions: x?.missions ? x.missions.split(',') : [] };
+    }),
+  });
+}
+
+// Fotos del panel: por estado, nombre, invitado o reto, y orden por fecha o corazones
+async function gallery(env, who, url) {
   const state = url.searchParams.get('state') || 'live';
   if (!['live', 'hidden', 'trash'].includes(state)) throw new HttpError(400, 'Petición no válida');
   const order = url.searchParams.get('sort') === 'likes' ? 'likes DESC, id DESC' : 'id DESC';
   const like = `%${clean(url.searchParams.get('q'), 40).replace(/[\\%_]/g, '\\$&')}%`;
+  const guest = intParam(url, 'guest'), mission = url.searchParams.get('mission') || null;
   const { results } = await env.DB.prepare(
-    `SELECT id, uid, name, width AS w, height AS h, bytes, likes, created_at AS at FROM photos
-     WHERE state = ? AND name LIKE ? ESCAPE '\\' ORDER BY ${order} LIMIT ? OFFSET ?`,
-  ).bind(state, like, GALLERY, intParam(url, 'offset') ?? 0).all();
+    `SELECT id, uid, name, mission, width AS w, height AS h, bytes, likes, created_at AS at,
+       EXISTS (SELECT 1 FROM likes WHERE photo_id = photos.id AND device = ?1) AS liked FROM photos
+     WHERE state = ?2 AND name LIKE ?3 ESCAPE '\\'
+       AND (?4 IS NULL OR owner = (SELECT device FROM guests WHERE id = ?4)) AND (?5 IS NULL OR mission = ?5)
+     ORDER BY ${order} LIMIT ?6 OFFSET ?7`,
+  ).bind(who.device, state, like, guest, mission, GALLERY, intParam(url, 'offset') ?? 0).all();
   const cfg = s3(env);
   return json({
-    photos: await Promise.all(results.map(async ({ uid, ...p }) => ({ ...p, thumb: cfg ? await readUrl(cfg, 'thumb', uid) : `/api/photos/${p.id}/thumb` }))),
+    photos: await Promise.all(results.map(async ({ uid, ...p }) => ({ ...p, liked: !!p.liked, thumb: cfg ? await readUrl(cfg, 'thumb', uid) : `/api/photos/${p.id}/thumb` }))),
     more: results.length === GALLERY,
     ...await totals(env),
   });
@@ -303,7 +349,7 @@ async function addWish(req, env, who) {
   if (!ev.uploads_open) throw new HttpError(403, 'Los novios ya cerraron el libro de deseos');
   if (mine.n >= WISHES_PER_DEVICE) throw new HttpError(429, 'Ya dejaste muchos mensajes');
   const row = await env.DB.prepare('INSERT INTO wishes (owner, name, text, created_at) VALUES (?, ?, ?, ?) RETURNING *')
-    .bind(who.device, clean(b.name, 40).replace(/\n/g, ' '), text, Date.now()).first();
+    .bind(who.device, oneLine(b.name), text, Date.now()).first();
   return json(wishView(who, row));
 }
 
@@ -314,7 +360,7 @@ async function removeWish(env, who, id) {
   return json({ ok: true });
 }
 
-async function adminRoute(req, env, path, url) {
+async function adminRoute(req, env, who, path, url) {
   if (path === '/api/admin' && req.method === 'GET') {
     const [ev, sums] = await Promise.all([eventRow(env), totals(env)]);
     return json({
@@ -335,7 +381,8 @@ async function adminRoute(req, env, path, url) {
     ).bind(intParam(url, 'after') ?? 0).all();
     return json({ photos: results, more: results.length === 1000 });
   }
-  if (path === '/api/admin/gallery' && req.method === 'GET') return gallery(env, url);
+  if (path === '/api/admin/guests' && req.method === 'GET') return guestList(env);
+  if (path === '/api/admin/gallery' && req.method === 'GET') return gallery(env, who, url);
   if (path === '/api/admin/photos' && req.method === 'PUT') {
     const { ids, state } = await body(req);
     if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every((n) => inRange(n, Number.MAX_SAFE_INTEGER))
@@ -354,7 +401,8 @@ async function route(req, env) {
   if (path === '/api/enter' && m === 'POST') return enter(req, env, url);
 
   const who = await identify(req, env);
-  if (path === '/api/me' && m === 'GET') return json(about(env, url, who.admin));
+  if (path === '/api/me' && m === 'GET') return json(await about(env, url, who.admin, who.device));
+  if (path === '/api/me' && m === 'PUT') return rename(req, env, who);
   if (path === '/api/photos' && m === 'GET') return list(env, who, url);
   if (path === '/api/photos' && m === 'POST') return finishUpload(req, env, who);
   if (path === '/api/uploads' && m === 'POST') return startUpload(env);
@@ -374,7 +422,7 @@ async function route(req, env) {
 
   if (path === '/api/admin' || path.startsWith('/api/admin/')) {
     if (!who.admin) throw new HttpError(403, 'Solo para los novios');
-    return adminRoute(req, env, path, url);
+    return adminRoute(req, env, who, path, url);
   }
   throw new HttpError(404, 'No existe');
 }

@@ -3,6 +3,7 @@ import { api, enter, retrying, getPhoto, wait } from './api.js';
 import { plaque } from './decor.js';
 import { drawings, flowers } from './drawings.js';
 import { prettyQR } from './qr.js';
+import { missionText } from './missions.js';
 import { celebrate } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -113,8 +114,10 @@ async function photoSlide(p, isNew) {
   try { await img.decode(); } catch (e) { slide.done(); throw e; }
   slide.style.setProperty('--r', (p.w / p.h).toFixed(4));
   slide.style.setProperty('--tilt', `${(Math.random() * 2.4 - 1.2).toFixed(2)}deg`);
-  const caption = p.name ? `De ${p.name}` : '';
-  slide.append(img, el('figcaption', '', isNew ? (p.name ? `Recién llegada, de ${p.name}` : 'Recién llegada') : caption));
+  const challenge = missionText(p.mission), by = p.name ? `de ${p.name}` : '';
+  const words = [challenge || (isNew ? 'Recién llegada' : ''), by].filter(Boolean).join(', ');
+  const caption = words.charAt(0).toUpperCase() + words.slice(1);
+  slide.append(img, el('figcaption', isNew ? 'new' : '', caption));
   return slide;
 }
 

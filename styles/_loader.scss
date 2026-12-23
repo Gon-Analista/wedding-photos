@@ -41,6 +41,47 @@
     text-align: center;
   }
 
+  // Pregunta por el nombre: la flor sube y deja lugar al formulario
+  &-flower { transition: translate .6s $ease-out, scale .6s $ease-out; }
+  &-text { transition: top .6s $ease-out; }
+  &.asking {
+    cursor: default;
+    .loader-flower { translate: 0 -23vh; scale: .72; }
+    .loader-text { top: calc(50% - 7vh); }
+    .loader-skip { display: none; }
+    // Teléfono de lado: no cabe la flor
+    @media (max-height: 480px) {
+      .loader-flower { display: none; }
+      .loader-text { top: 8vh; }
+      .loader-form { top: calc(8vh + 70px); }
+    }
+  }
+
+  &-form {
+    position: absolute;
+    top: calc(50% + 2vh);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    width: min(86vw, 340px);
+    text-align: center;
+
+    input {
+      width: 100%;
+      min-height: 54px;
+      padding: 0 20px;
+      border: 2px solid $coral;
+      border-radius: 27px;
+      background: #fff;
+      color: $ink;
+      font: 400 1.15rem $sans;
+      text-align: center;
+      &::placeholder { color: $soft; }
+    }
+    p { font-size: .92rem; }
+    .link { justify-self: center; color: $ink; }
+  }
+
   &-skip {
     position: absolute;
     inset: auto 0 calc(26px + env(safe-area-inset-bottom));

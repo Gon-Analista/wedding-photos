@@ -90,6 +90,12 @@ Sin este paso todo funciona, pero cada miniatura gasta una de las 100.000 petici
 
 4. Sube y abre una foto para comprobarlo. Si falla, borra el secreto `R2_ACCESS_KEY_ID` y volverá al modo anterior.
 
+## Nombres y retos
+
+Al entrar por primera vez se pregunta el nombre, que queda guardado para ese teléfono y aparece en sus fotos. Se puede omitir o corregir después. Los retos están en `public/missions.js`; se dan por cumplidos al subir una foto desde su tarjeta, sin comprobar el contenido.
+
+En el panel, los novios ven los invitados con sus fotos y retos, quiénes completaron los ocho y las fotos de cada reto.
+
 ## Pantalla en vivo
 
 Es una página para el proyector o la tele del salón: va pasando las fotos, muestra primero las recién llegadas, intercala mensajes del libro de deseos y deja el QR siempre a la vista. Se abre desde el panel de los novios. En una computadora ajena usa el botón **Copiar enlace** de esa sección, que no da acceso al panel.

@@ -1,9 +1,10 @@
 import { api, enter, retrying, getPhoto } from './api.js';
 import { plaque, envelope } from './decor.js';
-import { flowers } from './drawings.js';
+import { flowers, drawings } from './drawings.js';
 import { wishCard } from './wishes.js';
 import { prettyQR } from './qr.js';
 import { startGallery } from './gestor.js';
+import { startGuests } from './invitados.js';
 import { downloadZip } from './vendor/client-zip.js';
 
 const $ = (id) => document.getElementById(id);
@@ -25,18 +26,24 @@ async function start() {
   }
   history.replaceState(null, '', location.pathname); // la clave no se queda en la barra
   $('panel-root').hidden = false;
-  $('couple').textContent = info.couple;
+  $('couple').append(plaque(info.couple));
+  $('couple').firstChild.insertAdjacentHTML('beforeend', flowers);
+  document.querySelector('.hero').insertAdjacentHTML('beforeend', flowers + flowers);
+  for (const el of document.querySelectorAll('[data-art]')) el.innerHTML = drawings[el.dataset.art];
   renderTotals(info);
   renderOpen(); renderSheet(); loadWishes();
-  startGallery({ onTotals: renderTotals, download: downloadChosen, count });
+  const refreshGuests = startGuests({ count, onPick: (f) => gallery.filter(f) });
+  const gallery = startGallery({ onTotals: renderTotals, onChange: refreshGuests, download: downloadChosen, count });
+  refreshGuests();
 }
 
 function renderTotals({ counts, bytes }) {
   const n = counts.live + counts.hidden;
   $('stats').textContent = `${count(counts.live)} en el álbum, ${size(bytes)} de ${size(info.maxBytes)}`;
+  $('space').value = bytes / info.maxBytes;
   $('prepare').disabled = !n;
   $('dl-text').textContent = n
-    ? 'Hazlo desde una computadora. Incluye las fotos ocultas, en su propia carpeta, y el libro de deseos. No incluye la papelera. Si hay muchas fotos, se reparten en varios archivos ZIP.'
+    ? 'Mejor desde una computadora. Incluye el libro de deseos y las fotos ocultas, pero no la papelera. Si hay muchas, se reparten en varios ZIP.'
     : 'Cuando haya fotos podrás descargarlas aquí en ZIP.';
 }
 

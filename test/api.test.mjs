@@ -22,10 +22,10 @@ class Client {
     return res;
   }
   async enter(key) { const r = await this.req('/api/enter', { method: 'POST', data: { key } }); assert.equal(r.status, 200); return this; }
-  async upload(name = 'Eva') {
+  async upload(name = 'Eva', mission) {
     const up = await (await this.req('/api/uploads', { method: 'POST' })).json();
     for (const k of ['photo', 'thumb']) assert.equal((await this.req(up[k], { method: 'PUT', raw: Buffer.alloc(1000, 7) })).status, 200);
-    const data = { uid: up.uid, name, w: 40, h: 30 };
+    const data = { uid: up.uid, name, w: 40, h: 30, mission };
     const res = await this.req('/api/photos', { method: 'POST', data });
     assert.equal(res.status, 200);
     return { ...(await res.json()), data };
@@ -184,4 +184,33 @@ test('panel: ocultar, papelera, restaurar y eliminar para siempre', async () => 
 
   assert.equal((await eva.req('/api/admin/photos', { method: 'PUT', data: { ids: [c.id], state: 'trash' } })).status, 403);
   for (const data of [{ ids: [], state: 'trash' }, { ids: ['1'], state: 'trash' }, { ids: [1], state: 'x' }]) assert.equal((await novios.req('/api/admin/photos', { method: 'PUT', data })).status, 400);
+});
+
+test('invitados: nombre, retos y filtros del panel', async () => {
+  const ana = await new Client().enter('g-key'), novios = await new Client().enter('a-key');
+  const me = async (c) => (await c.req('/api/me')).json();
+  assert.equal((await me(ana)).name, null); // aún no se lo han preguntado
+  const put = (name) => ana.req('/api/me', { method: 'PUT', data: { name } });
+  assert.deepEqual(await (await put('  Ana\nMaría  ')).json(), { name: 'Ana María' });
+  assert.equal((await me(ana)).name, 'Ana María');
+
+  const a = await ana.upload('Ana María', 'beso'), b = await ana.upload('Ana María', 'beso'), c = await ana.upload('Ana María', 'inventado');
+  await ana.upload('Ana María', 'ramo');
+  assert.deepEqual([a.mission, c.mission], ['beso', null]);
+  const { guests, missions } = await (await novios.req('/api/admin/guests')).json();
+  assert.deepEqual(missions.map((x) => [x.key, x.photos]), [['beso', 2], ['ramo', 1]]);
+  assert.equal(missions[0].thumb, `/api/photos/${b.id}/thumb`);
+  const g = guests.find((x) => x.name === 'Ana María');
+  assert.deepEqual([g.photos, g.missions.sort(), 'device' in g], [4, ['beso', 'ramo'], false]);
+  const ids = async (q) => (await (await novios.req(`/api/admin/gallery?${q}`)).json()).photos.map((x) => x.id);
+  assert.equal((await ids(`guest=${g.id}`)).length, 4);
+  assert.deepEqual(await ids(`guest=${g.id}&mission=beso`), [b.id, a.id]);
+  assert.deepEqual(await ids('guest=999999'), []);
+
+  // Corregir el nombre lo cambia en sus fotos y no en las de otros
+  const other = await (await new Client().enter('g-key')).upload('Ana María');
+  await put('Anita');
+  const all = (await ana.list()).photos;
+  assert.deepEqual([all.find((x) => x.id === a.id).name, all.find((x) => x.id === other.id).name], ['Anita', 'Ana María']);
+  assert.equal((await ana.req('/api/admin/guests')).status, 403);
 });

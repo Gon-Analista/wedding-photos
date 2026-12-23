@@ -1,12 +1,14 @@
 // "Administrar fotos" del panel: ver, buscar, elegir, descargar, ocultar y eliminar.
 import { api, retrying, getPhoto } from './api.js';
-import { heartIcon } from './drawings.js';
+import { heartIcon, flowers } from './drawings.js';
+import { love } from './love.js';
+import { missionText } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
 const HELP = {
-  live: 'Toca una foto para verla en grande, o marca varias con el círculo.',
+  live: 'Toca una foto para verla en grande. Desliza para pasar la página.',
   hidden: 'Solo las ven ustedes. No salen en el álbum ni en la pantalla, pero sí se incluyen en la descarga.',
-  trash: 'Nadie más las ve. Se pueden restaurar hasta que las elimines para siempre. Mientras tanto siguen ocupando espacio.',
+  trash: 'Puedes restaurarlas hasta que las elimines para siempre. Mientras tanto siguen ocupando espacio.',
 };
 const EMPTY = { live: 'Todavía no hay fotos en el álbum.', hidden: 'No hay fotos ocultas.', trash: 'La papelera está vacía.' };
 // Acciones de cada pestaña: a qué estado pasa la foto, texto del botón y del aviso
@@ -20,69 +22,182 @@ const DONE = { // una foto, varias
   trash: ['en la papelera', 'en la papelera'], gone: ['eliminada para siempre', 'eliminadas para siempre'],
 };
 
-export function startGallery({ onTotals, download, count }) {
-  let state = 'live', more = false, busy = false, run = 0;
-  const photos = new Map(); // id → { ...foto, li, box }, en el orden en que se muestran
+export function startGallery({ onTotals, onChange, download, count }) {
+  let state = 'live', more = false, busy = false, loading = false, run = 0, counts = null;
+  const photos = new Map(); // id → { ...foto, li }, en el orden en que se muestran
   const chosen = new Set();
-  let undo = null, noteTimer;
+  let filter = null; // { guest | mission, label }: lo que se tocó en Retos o Invitados
+  let choosing = false, undo = null, noteTimer;
+
+  /* ---------- Páginas ---------- */
+  // Columnas y filas por página según el tamaño elegido: [teléfono, pantalla ancha]
+  const SIZES = [[[4, 5], [6, 5]], [[3, 4], [4, 4]], [[2, 3], [3, 3]], [[1, 1], [2, 2]]];
+  const view = $('g-view');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let zoom = 0, spread = 1, per = 20;
+  try { zoom = Math.min(SIZES.length - 1, Math.max(0, Number(localStorage.getItem('zoom')) || 0)); } catch {}
+
+  const pageWidth = () => view.clientWidth / spread;
+  const pageNow = () => Math.round(view.scrollLeft / (pageWidth() || 1));
+
+  function newPage() {
+    const page = document.createElement('div');
+    page.className = 'page';
+    page.append(document.createElement('ul'), document.createElement('p'));
+    return page;
+  }
+
+  // Reparte las fotos en páginas. Reutiliza las que hay para no perder el lugar al quitar o agregar.
+  function layout() {
+    const wide = view.clientWidth >= 640;
+    const [cols, rows] = SIZES[zoom][wide ? 1 : 0];
+    spread = wide ? 2 : 1;
+    per = cols * rows;
+    view.style.setProperty('--cols', cols);
+    view.style.setProperty('--rows', rows);
+    view.classList.toggle('named', zoom >= 2);
+    let n = Math.ceil(photos.size / per);
+    if (n % spread) n++; // la última hoja siempre tiene pareja
+    while (view.children.length > n) view.lastElementChild.remove();
+    while (view.children.length < n) view.append(newPage());
+    let i = 0;
+    for (const { li } of photos.values()) {
+      const ul = view.children[Math.floor(i / per)].firstElementChild, spot = ul.children[i % per] ?? null;
+      if (spot !== li) ul.insertBefore(li, spot);
+      i++;
+    }
+    [...view.children].forEach((page, k) => {
+      const blank = !page.firstElementChild.children.length;
+      page.classList.toggle('blank', blank);
+      if (blank !== !!page.querySelector('.flowers')) blank ? page.insertAdjacentHTML('beforeend', flowers) : page.querySelector('.flowers').remove();
+      page.children[1].textContent = blank ? '' : k + 1;
+    });
+    paintNav();
+  }
+
+  function paintNav() {
+    const at = pageNow(), last = view.children.length - spread;
+    // Con búsqueda no se sabe el total hasta llegar al final
+    const known = !more ? photos.size : filter || $('g-search').value.trim() ? 0 : counts?.[state] ?? 0;
+    const pages = Math.ceil(known / per);
+    const from = at + 1, to = Math.min(at + spread, pages || at + spread);
+    $('g-nav').hidden = pages === 1 && !more;
+    $('g-page').textContent = `${to > from ? `Páginas ${from} y ${to}` : `Página ${from}`}${pages ? ` de ${pages}` : ''}`;
+    $('g-prev').disabled = at <= 0;
+    $('g-next').disabled = at >= last && !more;
+    if (more && at >= last - spread * 2) load(false);
+  }
+
+  const goTo = (page, smooth = true) => view.scrollTo({ left: page * pageWidth(), behavior: smooth && !calm ? 'smooth' : 'instant' });
+  $('g-prev').onclick = () => goTo(pageNow() - spread);
+  $('g-next').onclick = () => goTo(pageNow() + spread);
+  view.addEventListener('scroll', paintNav, { passive: true });
+
+  // Al cambiar de tamaño o girar el teléfono se queda en la misma foto
+  function relayout() {
+    const first = pageNow() * per;
+    layout();
+    const page = Math.floor(first / per);
+    goTo(page - (page % spread), false);
+    paintNav();
+  }
+  let width = 0;
+  new ResizeObserver(() => { if (view.clientWidth !== width) { width = view.clientWidth; relayout(); } }).observe(view);
+
+  function setZoom(z) {
+    zoom = z;
+    try { localStorage.setItem('zoom', z); } catch {}
+    $('g-less').disabled = z === 0;
+    $('g-plus').disabled = z === SIZES.length - 1;
+    relayout();
+  }
+  $('g-less').onclick = () => setZoom(zoom - 1);
+  $('g-plus').onclick = () => setZoom(zoom + 1);
 
   /* ---------- Lista ---------- */
   function tile(p) {
     const li = document.createElement('li');
-    const open = document.createElement('button');
-    const img = Object.assign(document.createElement('img'), { src: p.thumb, loading: 'lazy', alt: p.name ? `Ver foto de ${p.name}` : 'Ver foto' });
-    open.append(img);
-    open.onclick = () => (chosen.size ? toggle(p.id) : openViewer(p.id)); // con fotos elegidas, tocar sigue eligiendo
-    const label = document.createElement('label');
-    const box = Object.assign(document.createElement('input'), { type: 'checkbox', ariaLabel: p.name ? `Elegir foto de ${p.name}` : 'Elegir foto' });
-    box.onchange = () => toggle(p.id, box.checked);
-    label.append(box);
-    const foot = document.createElement('p');
-    foot.append(Object.assign(document.createElement('span'), { textContent: p.name || 'Sin nombre' }));
-    if (p.likes) {
-      const n = Object.assign(document.createElement('span'), { className: 'on', innerHTML: heartIcon });
-      n.append(p.likes.toLocaleString('es'));
-      foot.append(n);
-    }
-    li.append(open, label, foot);
-    return { ...p, li, box };
+    const btn = document.createElement('button');
+    btn.setAttribute('aria-label', p.name ? `Foto de ${p.name}` : 'Foto');
+    btn.append(Object.assign(document.createElement('img'), { src: p.thumb, loading: 'lazy', alt: '' }));
+    btn.onclick = () => (choosing ? toggle(p.id) : openViewer(p.id));
+    li.append(btn, Object.assign(document.createElement('p'), { textContent: p.name || 'Sin nombre' }));
+    const t = { ...p, li };
+    paintHearts(t);
+    return t;
   }
 
+  /* ---------- Corazones ---------- */
+  function paintHearts(p) {
+    p.li.querySelector('.hearts')?.remove();
+    if (p.likes) {
+      const n = Object.assign(document.createElement('span'), { className: 'hearts', innerHTML: heartIcon });
+      n.append(p.likes.toLocaleString('es'));
+      p.li.firstChild.append(n);
+    }
+  }
+
+  function likeButton(p) {
+    const b = button('', 'chip like', async () => {
+      if (p.liking) return;
+      const before = { likes: p.likes, liked: p.liked };
+      p.liking = true;
+      Object.assign(p, { liked: !p.liked, likes: Math.max(0, p.likes + (p.liked ? -1 : 1)) });
+      paint();
+      if (p.liked) love(b);
+      try { Object.assign(p, await retrying(() => api(`/api/photos/${p.id}/like`, { method: p.liked ? 'PUT' : 'DELETE' }), 3)); } catch { Object.assign(p, before); }
+      p.liking = false;
+      paint();
+    });
+    b.innerHTML = `${heartIcon}<span></span>`;
+    const paint = () => {
+      b.classList.toggle('on', p.liked);
+      b.setAttribute('aria-pressed', p.liked);
+      b.setAttribute('aria-label', `Me encanta, ${p.likes} ${p.likes === 1 ? 'corazón' : 'corazones'}`);
+      b.lastChild.textContent = p.likes || '';
+      paintHearts(p);
+    };
+    paint();
+    return b;
+  }
+
+  function wipe() { photos.clear(); view.replaceChildren(); view.scrollLeft = 0; }
+
   async function load(reset) {
+    if (loading && !reset) return;
     const mine = ++run; // si se cambia de pestaña a mitad, la respuesta vieja se descarta
-    if (reset) { chosen.clear(); paintBar(); }
-    $('g-more').disabled = true;
-    $('g-status').textContent = reset && !photos.size ? 'Cargando fotos…' : '';
+    loading = true;
+    if (reset && !photos.size) { $('g-status').textContent = 'Abriendo el álbum…'; $('g-nav').hidden = true; }
     const q = new URLSearchParams({ state, sort: $('g-sort').value, q: $('g-search').value.trim(), offset: reset ? 0 : photos.size });
+    if (filter?.guest) q.set('guest', filter.guest);
+    if (filter?.mission) q.set('mission', filter.mission);
     try {
       const r = await retrying(() => api(`/api/admin/gallery?${q}`), 3);
       if (mine !== run) return;
-      if (reset) { photos.clear(); $('g-grid').replaceChildren(); }
-      for (const p of r.photos) {
-        if (photos.has(p.id)) continue;
-        const t = tile(p);
-        photos.set(p.id, t);
-        $('g-grid').append(t.li);
-      }
+      if (reset) wipe();
+      for (const p of r.photos) if (!photos.has(p.id)) photos.set(p.id, tile(p));
       more = r.more;
       totals(r);
-      paintEmpty();
+      loading = false;
+      layout(); paintEmpty(); paintBar();
     } catch {
       if (mine !== run) return;
-      if (reset) { photos.clear(); $('g-grid').replaceChildren(); }
-      $('g-status').textContent = 'No se pudieron cargar las fotos. Revisa tu conexión y vuelve a tocar la pestaña.';
+      loading = false; more = false;
+      if (reset) wipe();
+      $('g-nav').hidden = !photos.size;
+      if (!photos.size) $('g-status').textContent = 'No se pudieron cargar las fotos. Revisa tu conexión y vuelve a tocar la pestaña.';
+      else note('No se pudieron cargar más fotos. Vuelve a tocar la pestaña para reintentar.');
     }
-    $('g-more').disabled = false;
-    $('g-more').hidden = !more;
   }
 
   function paintEmpty() {
-    $('g-status').textContent = photos.size ? '' : $('g-search').value.trim() ? 'Ninguna foto con ese nombre.' : EMPTY[state];
-    $('g-all').hidden = !photos.size;
-    $('g-more').hidden = !more;
+    $('g-status').textContent = photos.size ? '' : filter ? `No hay fotos de “${filter.label}” aquí.` : $('g-search').value.trim() ? 'Ninguna foto con ese nombre.' : EMPTY[state];
+    $('g-choose').disabled = !photos.size;
+    if (!photos.size) $('g-nav').hidden = true;
   }
 
   function totals(r) {
+    counts = r.counts;
     for (const b of document.querySelectorAll('.tabs button')) b.querySelector('span').textContent = r.counts[b.dataset.state].toLocaleString('es');
     onTotals(r);
   }
@@ -92,25 +207,32 @@ export function startGallery({ onTotals, download, count }) {
       state = b.dataset.state;
       document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-pressed', x === b));
       $('g-help').textContent = HELP[state];
-      photos.clear(); $('g-grid').replaceChildren();
-      hideNote(); load(true);
+      wipe(); stopChoosing(); hideNote(); load(true);
     };
   }
-  $('g-more').onclick = () => load(false);
-  $('g-sort').onchange = () => load(true);
+  $('g-sort').onchange = () => { stopChoosing(); load(true); };
   let typing;
-  $('g-search').oninput = () => { clearTimeout(typing); typing = setTimeout(() => load(true), 350); };
+  $('g-search').oninput = () => { clearTimeout(typing); typing = setTimeout(() => { stopChoosing(); load(true); }, 350); };
+
+  function setFilter(f) {
+    filter = f;
+    $('g-filter').hidden = !f;
+    $('g-filter').textContent = f?.label ?? '';
+    $('g-filter').setAttribute('aria-label', f ? `Quitar el filtro ${f.label}` : '');
+    $('g-search').value = '';
+    wipe(); stopChoosing(); hideNote(); load(true);
+  }
+  $('g-filter').onclick = () => setFilter(null);
 
   /* ---------- Elegir ---------- */
-  function toggle(id, on = !chosen.has(id)) {
-    on ? chosen.add(id) : chosen.delete(id);
-    hideNote(); paintBar();
+  function toggle(id) {
+    chosen.has(id) ? chosen.delete(id) : chosen.add(id);
+    paintBar();
   }
-  $('g-all').onclick = () => {
-    const all = chosen.size < photos.size;
-    chosen.clear();
-    if (all) photos.forEach((_, id) => chosen.add(id));
-    hideNote(); paintBar();
+  function stopChoosing() { choosing = false; chosen.clear(); paintBar(); }
+  $('g-choose').onclick = () => {
+    if (choosing) return stopChoosing();
+    hideNote(); choosing = true; paintBar();
   };
 
   function button(text, cls, onclick) {
@@ -118,9 +240,9 @@ export function startGallery({ onTotals, download, count }) {
   }
 
   // Eliminar para siempre pide un segundo toque; lo demás se puede deshacer.
-  function actionButtons(cls, ids, after) {
+  function actionButtons(ids, after) {
     return ACTIONS[state].map(([to, text]) => {
-      const b = button(text, cls, () => {
+      const b = button(text, 'chip', () => {
         if (to === 'gone' && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toca otra vez para confirmar'; return; }
         move(ids(), to, after);
       });
@@ -129,21 +251,31 @@ export function startGallery({ onTotals, download, count }) {
   }
 
   function paintBar() {
-    photos.forEach((p, id) => { p.box.checked = chosen.has(id); p.li.classList.toggle('chosen', chosen.has(id)); });
-    $('g-all').textContent = photos.size && chosen.size === photos.size ? 'Quitar selección' : 'Elegir todas';
-    if (!chosen.size) { if (!undo) $('g-bar').hidden = true; return; }
+    view.classList.toggle('choosing', choosing);
+    photos.forEach((p, id) => {
+      p.li.classList.toggle('chosen', chosen.has(id));
+      choosing ? p.li.firstChild.setAttribute('aria-pressed', chosen.has(id)) : p.li.firstChild.removeAttribute('aria-pressed');
+    });
+    $('g-choose').textContent = choosing ? 'Cancelar' : 'Elegir varias';
+    if (!choosing) { if (!undo) $('g-bar').hidden = true; return; }
+    const n = chosen.size, all = n === photos.size;
     $('g-bar').hidden = false;
-    $('g-bar-text').textContent = `${count(chosen.size)} ${chosen.size === 1 ? 'elegida' : 'elegidas'}`;
+    $('g-bar-text').textContent = n ? `${count(n)} ${n === 1 ? 'elegida' : 'elegidas'}` : 'Toca las fotos que quieras';
+    const pickAll = button(all ? 'Ninguna' : 'Todas', 'chip plain', () => {
+      chosen.clear();
+      if (!all) photos.forEach((_, id) => chosen.add(id));
+      paintBar();
+    });
     const save = button('Descargar', 'chip', async () => {
       lock(true);
       const list = [...chosen].map((id) => photos.get(id));
       try {
         await download(list, (k) => { $('g-bar-text').textContent = `Descargando ${k} de ${list.length}`; });
-        chosen.clear(); note(`${count(list.length)} en tus descargas.`);
+        note(`${count(list.length)} en tus descargas.`);
       } catch (e) { note(`${e.message && !(e instanceof TypeError) ? e.message.replace(/\.$/, '') : 'Falló la conexión'}.`); }
       lock(false);
     });
-    $('g-actions').replaceChildren(save, ...actionButtons('chip', () => [...chosen]), button('Cancelar', 'chip plain', () => { chosen.clear(); paintBar(); }));
+    $('g-actions').replaceChildren(pickAll, ...(n ? [save, ...actionButtons(() => [...chosen])] : []));
   }
   const lock = (on) => { busy = on; $('g-bar').querySelectorAll('button').forEach((b) => { b.disabled = on; }); };
 
@@ -165,14 +297,13 @@ export function startGallery({ onTotals, download, count }) {
       const r = await send(ids, to);
       const next = after?.(); // el visor calcula la siguiente antes de quitar esta
       ids.forEach((id) => { photos.get(id)?.li.remove(); photos.delete(id); chosen.delete(id); });
-      totals(r); paintEmpty();
+      totals(r); layout(); paintEmpty(); onChange();
       note(`${count(ids.length)} ${DONE[to][ids.length === 1 ? 0 : 1]}.`, to === 'gone' ? null : async () => {
         lock(true);
-        try { await send(ids, from); note('Listo, como estaba.'); await load(true); } catch { note('No se pudo deshacer. Revisa tu conexión.'); }
+        try { await send(ids, from); onChange(); note('Listo, como estaba.'); await load(true); } catch { note('No se pudo deshacer. Revisa tu conexión.'); }
         lock(false);
       });
       if (after) next ? show(next) : $('viewer').close();
-      if (!photos.size && more) load(true);
     } catch (e) {
       // Un grupo puede haberse aplicado a medias: se vuelve a leer lo que hay de verdad.
       if (after) $('viewer').close();
@@ -184,13 +315,13 @@ export function startGallery({ onTotals, download, count }) {
 
   function note(text, onUndo) {
     clearTimeout(noteTimer);
-    chosen.clear(); undo = true; paintBar();
+    undo = true; stopChoosing();
     $('g-bar').hidden = false;
     $('g-bar-text').textContent = text;
     $('g-actions').replaceChildren(...(onUndo ? [button('Deshacer', 'chip', onUndo)] : []));
     noteTimer = setTimeout(hideNote, 10000);
   }
-  function hideNote() { clearTimeout(noteTimer); undo = null; if (!chosen.size) $('g-bar').hidden = true; }
+  function hideNote() { clearTimeout(noteTimer); undo = null; if (!choosing) $('g-bar').hidden = true; }
 
   /* ---------- Visor ---------- */
   let current = null, blobUrl = null;
@@ -203,14 +334,15 @@ export function startGallery({ onTotals, download, count }) {
     $('full').src = p.thumb;
     $('full').alt = p.name ? `Foto de ${p.name}` : 'Foto';
     const when = new Date(p.at).toLocaleString('es', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
-    $('caption').textContent = [p.name || 'Sin nombre', when, p.likes ? `${p.likes} ${p.likes === 1 ? 'corazón' : 'corazones'}` : ''].filter(Boolean).join(', ');
+    $('caption').textContent = [p.name || 'Sin nombre', when, missionText(p.mission)].filter(Boolean).join(', ');
     const list = ids(), i = list.indexOf(id);
     $('prev').hidden = i === 0; $('next').hidden = i === list.length - 1;
+    if (more && i > list.length - 8) load(false).then(() => { if (current === id) $('next').hidden = ids().at(-1) === id; });
     const save = button('Descargar', 'chip solid', async () => {
       save.disabled = true;
       try { await download([p], () => {}); save.textContent = 'Descargada'; } catch { save.textContent = 'Sin conexión'; save.disabled = false; }
     });
-    $('v-actions').replaceChildren(save, ...actionButtons('chip', () => [id], () => {
+    $('v-actions').replaceChildren(...(state === 'live' ? [likeButton(p)] : []), save, ...actionButtons(() => [id], () => {
       const l = ids(), k = l.indexOf(id);
       return l[k + 1] ?? l[k - 1];
     }));
@@ -221,18 +353,45 @@ export function startGallery({ onTotals, download, count }) {
     } catch { /* se queda la miniatura */ }
   }
   function openViewer(id) { hideNote(); $('viewer').showModal(); show(id); }
-  function step(d) { const l = ids(), id = l[l.indexOf(current) + d]; if (id) show(id); }
+  function step(d) {
+    const l = ids(), id = l[l.indexOf(current) + d];
+    if (!id) return;
+    show(id);
+    if (!calm) $('full').animate([{ translate: `${d * 60}px 0`, opacity: 0.2 }, { translate: '0 0', opacity: 1 }], { duration: 260, easing: 'ease-out' });
+  }
+  let x0 = null;
+  $('viewer').addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  $('viewer').addEventListener('touchend', (e) => {
+    if (x0 === null || (window.visualViewport?.scale ?? 1) > 1.05) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1);
+    x0 = null;
+  });
   $('prev').onclick = () => step(-1);
   $('next').onclick = () => step(1);
   $('close').onclick = () => $('viewer').close();
-  $('viewer').onclose = () => { current = null; drop(); $('full').removeAttribute('src'); };
+  $('viewer').onclose = () => {
+    // El álbum queda abierto en la página de la última foto vista
+    const i = ids().indexOf(current);
+    if (i >= 0) { const page = Math.floor(i / per); goTo(page - (page % spread), false); }
+    current = null; drop(); $('full').removeAttribute('src');
+  };
   $('viewer').onkeydown = (e) => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); };
 
   // Al volver a la pestaña del navegador trae lo nuevo, sin interrumpir si hay algo a medias
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !busy && !chosen.size && !undo && current === null && photos.size <= 48) load(true);
+    if (!document.hidden && !busy && !choosing && !undo && current === null && pageNow() === 0) load(true);
   });
 
   $('g-help').textContent = HELP.live;
+  setZoom(zoom);
   load(true);
+
+  return {
+    filter(f) {
+      if (state !== 'live') document.querySelector('[data-state=live]').click();
+      setFilter(f);
+      document.querySelector('.manage').scrollIntoView({ behavior: calm ? 'instant' : 'smooth' });
+    },
+  };
 }

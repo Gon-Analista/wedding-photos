@@ -37,6 +37,7 @@
   &-bottom {
     bottom: 0;
     flex-wrap: wrap;
+    @media (max-width: 480px) { gap: 8px; padding-inline: 12px; }
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
     background: linear-gradient(transparent, rgba($night, .8));
   }
@@ -53,6 +54,7 @@
   cursor: pointer;
 
   &.solid { background: $cream; color: $ink; }
+  .viewer-bottom & { @media (max-width: 480px) { padding-inline: 14px; font-size: .95rem; } }
   &:disabled { opacity: .5; }
 }
 

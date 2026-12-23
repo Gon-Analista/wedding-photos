@@ -1,30 +1,77 @@
 @use 'tokens' as *;
 
+.panel-hero {
+  h1 .plaque { width: min(52vw, 210px); }
+  .hero-text { margin-top: 10px; }
+  progress { display: block; width: min(100%, 260px); margin: 8px auto 2px; }
+
+  > .flowers { bottom: auto !important; top: 70px; }
+  @include wide { padding-block: 26px 10px; h1 .plaque { width: 250px; } }
+}
+
+// Tarjetas: una columna en el teléfono y dos en pantallas anchas
 .panel {
-  max-width: 720px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 12px 20px 60px;
+  padding: 8px 12px 48px;
 
-  section {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
-    gap: 14px;
-    padding: 28px 0;
-
-    & + section { border-top: 1px solid $line; }
+  @media (min-width: 860px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    padding: 12px 28px 64px;
+    .manage, .wide-card, .print { grid-column: 1 / -1; }
   }
 
-  h2 { font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
+  section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    position: relative;
+    padding: 20px 18px;
+    border-radius: 22px;
+    background: #f3e6c8;
+
+    @include wide { padding: 26px 28px; }
+    &.rose { background: #f7ded3; .card-art { --blob: #eba994; } }
+    &.green { background: #e6e8d4; .card-art { --blob: #b9bf98; } }
+    &.pink { background: #f8dbe3; .card-art { --blob: #ee9fb7; } }
+    &.sand { background: #ece3d6; .card-art { --blob: #eba994; } }
+    .card-art { --blob: #e2c078; }
+  }
+
+  .card-art { position: absolute; top: 12px; right: 14px; width: 64px; }
+  h2 { font: 400 1.5rem/1.2 $caps; }
+  .card-art + h2 { max-width: calc(100% - 72px); min-height: 48px; display: flex; align-items: center; }
   p { max-width: 60ch; }
 
-  .muted { color: $soft; }
+  .muted { font-size: .92rem; color: $ink; }
   .error { color: #a3140b; font-weight: 600; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  > section > .btn, > section > .actions { margin-top: auto; }
 
-  fieldset { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 0; border: 0; }
+  .btn { min-height: 50px; padding-inline: 24px; font-size: 1.05rem; }
+
+  fieldset { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding: 0; border: 0; }
   fieldset label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-  input[type='radio'] { width: 20px; height: 20px; accent-color: $olive; }
+  input[type='radio'] { width: 20px; height: 20px; accent-color: $olive-dark; }
+
+  // El cartel, al lado de sus controles cuando cabe
+  .print-words { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; }
+  .print-words .card-art { left: 18px; right: auto; }
+  .print-words h2 { max-width: none; padding-left: 78px; }
+  .sheet { width: min(100%, 340px); margin-inline: auto; border-radius: 6px; box-shadow: 0 6px 22px rgba($night, .16); }
+
+  @media (min-width: 860px) {
+    .print { flex-direction: row; align-items: center; gap: 40px; }
+    .print-words { flex: 1; }
+    .print-words .card-art { position: static; width: 84px; }
+    .print-words h2 { padding-left: 0; }
+    .sheet { flex: none; margin: 0 24px 0 0; }
+  }
 }
 
 .parts {
@@ -38,131 +85,107 @@
   li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 }
 
-.panel .wishes { width: 100%; max-height: 460px; overflow-y: auto; &:empty { display: none; } }
-
-// Administrar fotos
-.tabs {
-  display: flex;
+.panel .wishes {
   width: 100%;
-  flex-wrap: wrap;
-  gap: 6px;
-
-  button {
-    min-height: 44px;
-    flex: 1 1 auto;
-    padding: 0 8px;
-    border: 1.5px solid $sand;
-    border-radius: 22px;
-    background: #fff;
-    font-weight: 600;
-    font-size: .9rem;
-    cursor: pointer;
-    @include wide { flex: none; padding-inline: 18px; font-size: 1rem; }
-
-    span { margin-left: 4px; color: $soft; font-weight: 400; }
-    &[aria-pressed='true'] { border-color: $olive-dark; background: $olive-dark; color: #fff; span { color: #fff; } }
-  }
-}
-
-.g-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-
-  input, select {
-    min-height: 46px;
-    padding: 0 16px;
-    border: 1.5px solid $sand;
-    border-radius: 23px;
-    background: #fff;
-    color: $ink;
-    font: inherit;
-  }
-  input { flex: 1 1 190px; min-width: 0; &::placeholder { color: $soft; } }
-  select { flex: 0 1 auto; min-width: 0; }
-  .link { margin-left: auto; }
-}
-
-.g-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 12px 8px;
-  width: 100%;
+  max-height: 340px;
+  overflow-y: auto;
+  border-radius: 18px;
   &:empty { display: none; }
-
-  @include wide { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 12px; }
-
-  li { @include tinted; position: relative; min-width: 0; }
-
-  button {
-    display: block;
-    width: 100%;
-    aspect-ratio: 1;
-    padding: 0;
-    border: 0;
-    border-radius: 10px;
-    background: var(--bg);
-    overflow: hidden;
-    cursor: pointer;
-  }
-
-  img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .2s $ease-out; }
-  .chosen button { box-shadow: 0 0 0 3px $red; }
-  .chosen img { scale: .9; border-radius: 8px; }
-
-  // Zona de toque de 48 px alrededor del círculo
-  label { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 48px; height: 48px; cursor: pointer; }
-
-  input {
-    appearance: none;
-    width: 28px;
-    height: 28px;
-    margin: 0;
-    border: 2.5px solid #fff;
-    border-radius: 50%;
-    background: rgba($night, .35);
-    box-shadow: 0 1px 5px rgba($night, .5);
-    cursor: pointer;
-
-    &:checked { background: $red url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.500l4 4 8-9'/%3E%3C/svg%3E"); }
-  }
-
-  p { display: flex; justify-content: space-between; gap: 6px; padding-top: 5px; font-size: .85rem; line-height: 1.3; }
-  p > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  p > .on { display: flex; align-items: center; gap: 3px; flex: none; }
-  .heart { width: 15px; height: 15px; stroke: $red; }
+  .wish { padding: 16px 18px 12px; background: rgba($cream, .8); }
+  .wish-text { font-size: 1rem; }
 }
 
-// Barra de acciones: acompaña mientras se recorre la cuadrícula
-.g-bar {
-  position: sticky;
-  bottom: calc(10px + env(safe-area-inset-bottom));
-  z-index: 2;
+.card-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+
+  select { min-height: 44px; padding: 0 12px; border: 1.5px solid $sand; border-radius: 22px; background: #fff; color: $ink; font: 400 1rem $sans; }
+}
+
+// Retos con la foto más reciente de cada uno
+.m-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
-  padding: 12px 14px;
-  border-radius: 24px;
-  background: $night;
+  @media (min-width: 560px) { gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (min-width: 1000px) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+
+  li { @include tinted; }
+}
+
+.m-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: $cream;
+  text-align: center;
+  cursor: pointer;
+  transition: scale .2s $ease-out;
+  @include hover { scale: 1.04; }
+  &:disabled { cursor: default; }
+
+  .m-art { display: grid; place-items: center; width: 100%; aspect-ratio: 1; margin-bottom: 4px; border-radius: 10px; background: var(--bg); overflow: hidden; }
+  .drawing { width: 62%; }
+  img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .m-text { font: 400 .92rem/1.2 $caps; text-wrap: balance; }
+  .m-count { margin-top: auto; font-size: .84rem; color: $soft; }
+}
+
+.stars-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; p { font-weight: 600; } }
+.stars { display: flex; flex-wrap: wrap; gap: 8px; &:empty { display: none; } }
+.star {
+  min-height: 44px;
+  padding: 0 18px 0 44px;
+  border: 0;
+  border-radius: 22px;
+  background: $red url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f3e6c8' stroke='%23f3e6c8' stroke-width='1.500' stroke-linejoin='round'%3E%3Cpath d='M4 18h16l1.500-10-5 4L12 5l-4.500 7-5-4z'/%3E%3C/svg%3E") 14px 50% / 22px no-repeat;
   color: #fff;
-  box-shadow: 0 6px 22px rgba($night, .35);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
 
-  // En el teléfono: texto y Cancelar arriba, acciones abajo. En pantalla ancha, todo en una fila.
-  .actions { display: contents; }
-  p { flex: 1 1 55%; font-weight: 600; }
-  .chip { order: 2; padding-inline: 14px; }
-  .chip.plain { order: 1; background: none; }
+.p-list {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  @media (min-width: 640px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 1000px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  li { @include tinted; }
+}
 
-  @include wide {
-    flex-wrap: nowrap;
-    p { flex-basis: auto; }
-    .chip { padding-inline: 20px; }
-    .chip.plain { order: 3; }
+.guest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 18px;
+  background: $cream;
+  text-align: left;
+  cursor: pointer;
+  &:disabled { cursor: default; }
+
+  &-initial { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--blob); font: 400 1.5rem/1 $caps; }
+  &-text { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+  &-sub { font-size: .88rem; .heart { width: 13px; height: 13px; vertical-align: -1px; fill: $red; stroke: $red; } }
+  &-missions {
+    display: flex;
+    gap: 3px;
+    margin-top: 5px;
+    i { flex: 0 1 25px; min-width: 0; aspect-ratio: 1; padding: 2px; border-radius: 50%; opacity: .3; }
+    .done { background: var(--bg); opacity: 1; }
+    .drawing { display: block; .line { stroke-width: 3.5; } }
   }
-  :focus-visible { outline-color: #fff; }
 }
