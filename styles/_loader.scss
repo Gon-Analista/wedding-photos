@@ -8,8 +8,6 @@
   color: $ink;
   cursor: pointer;
 
-  @media (prefers-reduced-motion: reduce) { display: none; }
-
   // Cada capa se abre desde el centro con un agujero que crece (--hole)
   &-layer {
     --hole: 0px;
